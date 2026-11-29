@@ -1,0 +1,89 @@
+import { TECH_TREE } from '../config/constants';
+import type { GameState, TechId } from '../types/game';
+
+export interface TechCheckResult {
+  ok: boolean;
+  cost: number;
+  alreadyUnlocked?: boolean;
+  reason?: string;
+}
+
+export function hasTech(
+  state: GameState,
+  playerId: string,
+  techId: TechId,
+): boolean {
+  return Boolean(state.players[playerId]?.unlockedTechs?.[techId]);
+}
+
+export function getTechCost(
+  state: GameState,
+  playerId: string,
+  techId: TechId,
+): number {
+  const def = TECH_TREE[techId];
+  const ownedCities = Object.values(state.cities).filter(
+    (c) => c.ownerId === playerId,
+  ).length;
+  return def.baseCost + Math.max(1, ownedCities) * def.tier;
+}
+
+export function canResearchTech(
+  state: GameState,
+  playerId: string,
+  techId: TechId,
+): TechCheckResult {
+  const def = TECH_TREE[techId];
+  const cost = getTechCost(state, playerId, techId);
+
+  if (state.winnerId) {
+    return { ok: false, cost, reason: 'Match has ended' };
+  }
+  if (playerId !== state.activePlayerId) {
+    return { ok: false, cost, reason: 'Not your turn' };
+  }
+  const player = state.players[playerId];
+  if (!player) {
+    return { ok: false, cost, reason: 'Player not found' };
+  }
+  if (hasTech(state, playerId, techId)) {
+    return { ok: false, cost, alreadyUnlocked: true, reason: 'Unlocked' };
+  }
+  if (def.prereq && !hasTech(state, playerId, def.prereq)) {
+    return {
+      ok: false,
+      cost,
+      reason: `Requires ${TECH_TREE[def.prereq].name}`,
+    };
+  }
+  if (player.stars < cost) {
+    return { ok: false, cost, reason: `Need ${cost} ★` };
+  }
+
+  return { ok: true, cost };
+}
+
+export function researchTech(
+  state: GameState,
+  playerId: string,
+  techId: TechId,
+): GameState {
+  const check = canResearchTech(state, playerId, techId);
+  if (!check.ok) return state;
+
+  const player = state.players[playerId];
+  return {
+    ...state,
+    players: {
+      ...state.players,
+      [playerId]: {
+        ...player,
+        stars: player.stars - check.cost,
+        unlockedTechs: {
+          ...player.unlockedTechs,
+          [techId]: true,
+        },
+      },
+    },
+  };
+}

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { MAP_SIZE } from '../config/constants';
+import { MAP_SIZE, TECH_IDS, UNIT_TYPES } from '../config/constants';
 import {
   applyAiAction,
   chooseNextAiAction,
@@ -37,7 +37,13 @@ import {
   getUnitAt,
   isTileExplored,
 } from '../logic/queries';
-import type { GameMode, GameState, TileKey, UnitType } from '../types/game';
+import { deserializeGameState, serializeGameState } from '../logic/saveLoad';
+import {
+  canResearchTech,
+  researchTech as applyResearchTech,
+  type TechCheckResult,
+} from '../logic/tech';
+import type { GameMode, GameState, TechId, TileKey, UnitType } from '../types/game';
 
 export interface UIState {
   selectedUnitId: string | null;
@@ -50,12 +56,15 @@ export interface UIState {
   viewingPlayerIncome: number;
   selectedCityIncome: number;
   selectedCityNextLevelPop: number;
-  canTrainWarrior: TrainCheckResult;
+  trainChecks: Record<UnitType, TrainCheckResult>;
+  techChecks: Record<TechId, TechCheckResult>;
   canCapture: CaptureCheckResult;
   canHarvest: HarvestCheckResult;
   combatPreview: CombatPreview | null;
   isAiThinking: boolean;
   isNewGameModalOpen: boolean;
+  isTechTreeOpen: boolean;
+  hasQuickSave: boolean;
 }
 
 export interface GameStore {
@@ -64,17 +73,32 @@ export interface GameStore {
   newGame: (seed?: number, mode?: GameMode) => void;
   rematch: () => void;
   setNewGameModalOpen: (open: boolean) => void;
+  setTechTreeOpen: (open: boolean) => void;
   clickTile: (x: number, z: number) => void;
   trainUnitInSelectedCity: (unitType: UnitType) => void;
+  researchTech: (techId: TechId) => void;
   captureWithSelectedUnit: () => void;
   harvestSelectedTile: () => void;
+  quickSave: () => boolean;
+  quickLoad: () => { ok: boolean; error?: string };
+  exportSaveJson: () => string;
+  importSaveJson: (json: string) => { ok: boolean; error?: string };
   endTurn: () => void;
   setHoveredTile: (key: TileKey | null) => void;
   clearSelection: () => void;
 }
 
 const DEFAULT_SEED = 2026;
+const QUICK_SAVE_KEY = 'swatch-poly-quicksave-v1';
 let aiSessionToken = 0;
+
+function checkHasQuickSave(): boolean {
+  try {
+    return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(QUICK_SAVE_KEY));
+  } catch {
+    return false;
+  }
+}
 
 function getViewingPlayerId(game: GameState): string {
   return game.mode === 'vs-ai' ? 'p1' : game.activePlayerId;
@@ -102,6 +126,7 @@ function computeUIState(
   hoveredTileKey: TileKey | null,
   isAiThinking: boolean,
   isNewGameModalOpen: boolean,
+  isTechTreeOpen: boolean,
 ): UIState {
   const viewingPlayerId = getViewingPlayerId(game);
   const validMoveKeys = selectedUnitId ? getValidMoveTiles(game, selectedUnitId) : [];
@@ -113,9 +138,17 @@ function computeUIState(
     ? getPopulationForNextLevel(selectedCity.level)
     : 0;
 
-  const canTrainWarrior: TrainCheckResult = selectedCityId
-    ? canTrainUnit(game, selectedCityId, 'warrior')
-    : { ok: false, reason: 'No city selected' };
+  const trainChecks = {} as Record<UnitType, TrainCheckResult>;
+  for (const unitType of UNIT_TYPES) {
+    trainChecks[unitType] = selectedCityId
+      ? canTrainUnit(game, selectedCityId, unitType)
+      : { ok: false, reason: 'No city selected' };
+  }
+
+  const techChecks = {} as Record<TechId, TechCheckResult>;
+  for (const techId of TECH_IDS) {
+    techChecks[techId] = canResearchTech(game, viewingPlayerId, techId);
+  }
 
   const canCapture: CaptureCheckResult = selectedUnitId
     ? canCaptureAtUnit(game, selectedUnitId)
@@ -145,12 +178,15 @@ function computeUIState(
     viewingPlayerIncome,
     selectedCityIncome,
     selectedCityNextLevelPop,
-    canTrainWarrior,
+    trainChecks,
+    techChecks,
     canCapture,
     canHarvest,
     combatPreview,
     isAiThinking,
     isNewGameModalOpen,
+    isTechTreeOpen,
+    hasQuickSave: checkHasQuickSave(),
   };
 }
 
@@ -175,6 +211,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           ui.hoveredTileKey,
           false,
           ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
         ),
       });
       return;
@@ -198,6 +235,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         ui.hoveredTileKey,
         nextActiveIsAi,
         ui.isNewGameModalOpen,
+        ui.isTechTreeOpen,
       ),
     });
 
@@ -209,7 +247,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
   return {
     game: initialGame,
-    ui: computeUIState(initialGame, null, null, null, null, false, false),
+    ui: computeUIState(initialGame, null, null, null, null, false, false, false),
 
     newGame: (seed, mode) => {
       aiSessionToken += 1;
@@ -219,7 +257,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const nextGame = createInitialGame(nextSeed, MAP_SIZE, currentMode);
       set({
         game: nextGame,
-        ui: computeUIState(nextGame, null, null, null, null, false, false),
+        ui: computeUIState(nextGame, null, null, null, null, false, false, false),
       });
     },
 
@@ -230,7 +268,25 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     setNewGameModalOpen: (open) => {
       const { ui } = get();
-      set({ ui: { ...ui, isNewGameModalOpen: open } });
+      set({
+        ui: {
+          ...ui,
+          isNewGameModalOpen: open,
+          isTechTreeOpen: open ? false : ui.isTechTreeOpen,
+          hasQuickSave: checkHasQuickSave(),
+        },
+      });
+    },
+
+    setTechTreeOpen: (open) => {
+      const { ui } = get();
+      set({
+        ui: {
+          ...ui,
+          isTechTreeOpen: open,
+          isNewGameModalOpen: open ? false : ui.isNewGameModalOpen,
+        },
+      });
     },
 
     clickTile: (x, z) => {
@@ -238,7 +294,6 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (ui.isAiThinking || game.winnerId) return;
       const key = tileKey(x, z);
 
-      // 1. Attack enemy unit if selected unit can strike target
       if (ui.selectedUnitId && ui.validAttackKeys.includes(key)) {
         const nextGame = attackUnit(game, ui.selectedUnitId, x, z);
         set({
@@ -251,12 +306,12 @@ export const useGameStore = create<GameStore>((set, get) => {
             ui.hoveredTileKey,
             false,
             ui.isNewGameModalOpen,
+            ui.isTechTreeOpen,
           ),
         });
         return;
       }
 
-      // 2. Move selected unit if target is a valid move tile
       if (ui.selectedUnitId && ui.validMoveKeys.includes(key)) {
         const nextGame = moveUnit(game, ui.selectedUnitId, x, z);
         const followUpAttacks = getValidAttackTargets(nextGame, ui.selectedUnitId);
@@ -271,12 +326,12 @@ export const useGameStore = create<GameStore>((set, get) => {
             ui.hoveredTileKey,
             false,
             ui.isNewGameModalOpen,
+            ui.isTechTreeOpen,
           ),
         });
         return;
       }
 
-      // 3. Unexplored tiles clear selection
       if (!isTileExplored(game, ui.viewingPlayerId, x, z)) {
         set({
           ui: computeUIState(
@@ -287,6 +342,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             ui.hoveredTileKey,
             false,
             ui.isNewGameModalOpen,
+            ui.isTechTreeOpen,
           ),
         });
         return;
@@ -298,7 +354,6 @@ export const useGameStore = create<GameStore>((set, get) => {
       const ownedCity = city && city.ownerId === game.activePlayerId ? city : undefined;
       const tile = getTile(game, x, z);
 
-      // 4. Shared-tile Polytopia toggle: ready unit first, click again -> city
       if (ownedUnit && ownedCity) {
         const unitCanAct = !ownedUnit.hasMoved || !ownedUnit.hasAttacked;
         if (unitCanAct && ui.selectedUnitId !== ownedUnit.id) {
@@ -311,6 +366,7 @@ export const useGameStore = create<GameStore>((set, get) => {
               ui.hoveredTileKey,
               false,
               ui.isNewGameModalOpen,
+              ui.isTechTreeOpen,
             ),
           });
         } else if (ui.selectedCityId !== ownedCity.id) {
@@ -323,6 +379,7 @@ export const useGameStore = create<GameStore>((set, get) => {
               ui.hoveredTileKey,
               false,
               ui.isNewGameModalOpen,
+              ui.isTechTreeOpen,
             ),
           });
         } else {
@@ -335,6 +392,7 @@ export const useGameStore = create<GameStore>((set, get) => {
               ui.hoveredTileKey,
               false,
               ui.isNewGameModalOpen,
+              ui.isTechTreeOpen,
             ),
           });
         }
@@ -351,6 +409,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             ui.hoveredTileKey,
             false,
             ui.isNewGameModalOpen,
+            ui.isTechTreeOpen,
           ),
         });
         return;
@@ -366,12 +425,12 @@ export const useGameStore = create<GameStore>((set, get) => {
             ui.hoveredTileKey,
             false,
             ui.isNewGameModalOpen,
+            ui.isTechTreeOpen,
           ),
         });
         return;
       }
 
-      // 5. Inspect harvestable resource tile
       if (tile?.resource) {
         set({
           ui: computeUIState(
@@ -382,6 +441,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             ui.hoveredTileKey,
             false,
             ui.isNewGameModalOpen,
+            ui.isTechTreeOpen,
           ),
         });
         return;
@@ -396,6 +456,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           ui.hoveredTileKey,
           false,
           ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
         ),
       });
     },
@@ -415,6 +476,27 @@ export const useGameStore = create<GameStore>((set, get) => {
           ui.hoveredTileKey,
           false,
           ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
+        ),
+      });
+    },
+
+    researchTech: (techId) => {
+      const { game, ui } = get();
+      if (ui.isAiThinking || game.winnerId) return;
+      const nextGame = applyResearchTech(game, game.activePlayerId, techId);
+      if (nextGame === game) return;
+      set({
+        game: nextGame,
+        ui: computeUIState(
+          nextGame,
+          ui.selectedUnitId,
+          ui.selectedCityId,
+          ui.selectedTileKey,
+          ui.hoveredTileKey,
+          false,
+          ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
         ),
       });
     },
@@ -434,6 +516,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           ui.hoveredTileKey,
           false,
           ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
         ),
       });
     },
@@ -454,8 +537,43 @@ export const useGameStore = create<GameStore>((set, get) => {
           ui.hoveredTileKey,
           false,
           ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
         ),
       });
+    },
+
+    quickSave: () => {
+      try {
+        const json = serializeGameState(get().game);
+        window.localStorage.setItem(QUICK_SAVE_KEY, json);
+        set({ ui: { ...get().ui, hasQuickSave: true } });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    quickLoad: () => {
+      try {
+        const json = window.localStorage.getItem(QUICK_SAVE_KEY);
+        if (!json) return { ok: false, error: 'No quick save found.' };
+        return get().importSaveJson(json);
+      } catch {
+        return { ok: false, error: 'Unable to access browser storage.' };
+      }
+    },
+
+    exportSaveJson: () => serializeGameState(get().game),
+
+    importSaveJson: (json) => {
+      const result = deserializeGameState(json);
+      if (!result.ok) return { ok: false, error: result.error };
+      aiSessionToken += 1;
+      set({
+        game: result.state,
+        ui: computeUIState(result.state, null, null, null, null, false, false, false),
+      });
+      return { ok: true };
     },
 
     endTurn: () => {
@@ -476,6 +594,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           ui.hoveredTileKey,
           nextActiveIsAi,
           ui.isNewGameModalOpen,
+          false,
         ),
       });
 
@@ -515,6 +634,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           ui.hoveredTileKey,
           ui.isAiThinking,
           ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
         ),
       });
     },

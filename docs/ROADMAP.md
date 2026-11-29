@@ -26,7 +26,8 @@
 - [x] Headless, fog-respecting AI agent running purely against `src/logic/`
 - [x] Paced AI turn transition, Domination victory/defeat overlay, rematch & seed/mode picker
 
-## Milestone 4: Tech Tree, Swatch Factions & Polish *(via feature branches + PRs)*
-- [ ] Tech tree unlocking terrain movement (Climbing, Sailing), resources, and unit types
-- [ ] Distinct Swatch tribes with unique starting techs and color palettes
-- [ ] Audio cues, smooth unit movement animations, save/load (`JSON` export/import of `GameState`)
+## Milestone 4: Tech Tree, Unit Roster & Polish *(Complete)*
+- [x] Tech tree unlocking terrain movement (Climbing + 5×5 mountain vision, Sailing), and unit classes (Rider, Archer, Defender, Swordsman)
+- [x] Distinct 3D low-poly silhouettes per unit class + wooden boat hull on water + smooth movement glide animation
+- [x] Quick Save / Load (`localStorage`) + JSON Save Export / Import
+- [ ] Optional next: Swatch tribes/palettes twist, sound effects, larger maps & 3–4 player FFA

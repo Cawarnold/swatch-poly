@@ -1,6 +1,7 @@
 export type TerrainType = 'water' | 'plains' | 'forest' | 'mountain';
 export type ResourceType = 'fruit' | 'game';
-export type UnitType = 'warrior';
+export type UnitType = 'warrior' | 'rider' | 'archer' | 'defender' | 'swordsman';
+export type TechId = 'climbing' | 'riding' | 'archery' | 'shields' | 'sailing' | 'smithery';
 export type GameMode = 'vs-ai' | 'hotseat';
 export type TileKey = string; // Always produced by tileKey(x, z) -> `${x},${z}`
 
@@ -25,6 +26,7 @@ export interface Player {
   stars: number;
   isAI: boolean;
   exploredTiles: Record<TileKey, true>;
+  unlockedTechs: Partial<Record<TechId, true>>;
 }
 
 export interface Unit {
@@ -36,6 +38,7 @@ export interface Unit {
   attack: number;
   defense: number;
   movement: number;
+  range: number;
   hasMoved: boolean;
   hasAttacked: boolean;
   x: number;

@@ -1,5 +1,5 @@
 import { VISION_RADIUS } from '../config/constants';
-import type { Coord, GameState, UnitType } from '../types/game';
+import type { Coord, GameState, TechId, UnitType } from '../types/game';
 import {
   canCaptureAtUnit,
   canHarvestResource,
@@ -17,14 +17,32 @@ import {
 import { canTrainUnit, endTurn, trainUnit } from './economy';
 import { getValidMoveTiles, moveUnit } from './movement';
 import { getCityAt, getTile, getUnitAt, isTileExplored } from './queries';
+import { canResearchTech, researchTech } from './tech';
 
 export type AiAction =
   | { type: 'capture'; unitId: string }
   | { type: 'harvest'; x: number; z: number }
+  | { type: 'research'; techId: TechId }
   | { type: 'train'; cityId: string; unitType: UnitType }
   | { type: 'attack'; attackerId: string; targetX: number; targetZ: number }
   | { type: 'move'; unitId: string; targetX: number; targetZ: number }
   | { type: 'endTurn' };
+
+const AI_TECH_PRIORITY: readonly TechId[] = [
+  'riding',
+  'archery',
+  'climbing',
+  'shields',
+  'smithery',
+];
+
+const AI_TRAIN_PRIORITY: readonly UnitType[] = [
+  'swordsman',
+  'rider',
+  'archer',
+  'defender',
+  'warrior',
+];
 
 function countUnexploredAround(
   state: GameState,
@@ -204,9 +222,9 @@ export function chooseNextAiAction(state: GameState): AiAction {
         score += 140;
       }
 
-      // Bonus for stepping adjacent to an enemy unit to attack immediately after moving
+      // Bonus for stepping into attack range of an enemy unit
       const enemyDist = minDistanceToAny(coord, objectives.enemyUnits);
-      if (enemyDist === 1 && !unit.hasAttacked) {
+      if (enemyDist !== null && enemyDist <= unit.range && !unit.hasAttacked) {
         score += 55;
       } else if (enemyDist !== null) {
         score += Math.max(0, 28 - enemyDist * 3);
@@ -261,14 +279,25 @@ export function chooseNextAiAction(state: GameState): AiAction {
     }
   }
 
-  // 5. Train Warriors in unoccupied AI cities
+  // 5. Research a useful tech once AI has at least 2 units on the board
+  if (myUnits.length >= 2) {
+    for (const techId of AI_TECH_PRIORITY) {
+      if (canResearchTech(state, aiId, techId).ok) {
+        return { type: 'research', techId };
+      }
+    }
+  }
+
+  // 6. Train best affordable unlocked unit in unoccupied AI cities
   const myCities = Object.values(state.cities)
     .filter((c) => c.ownerId === aiId)
     .sort((a, b) => Number(b.isCapital) - Number(a.isCapital) || a.id.localeCompare(b.id));
 
   for (const city of myCities) {
-    if (canTrainUnit(state, city.id, 'warrior').ok) {
-      return { type: 'train', cityId: city.id, unitType: 'warrior' };
+    for (const unitType of AI_TRAIN_PRIORITY) {
+      if (canTrainUnit(state, city.id, unitType).ok) {
+        return { type: 'train', cityId: city.id, unitType };
+      }
     }
   }
 
@@ -281,6 +310,8 @@ export function applyAiAction(state: GameState, action: AiAction): GameState {
       return captureAtUnit(state, action.unitId);
     case 'harvest':
       return harvestResource(state, action.x, action.z);
+    case 'research':
+      return researchTech(state, state.activePlayerId, action.techId);
     case 'train':
       return trainUnit(state, action.cityId, action.unitType);
     case 'attack':
@@ -322,6 +353,7 @@ export function isAiActionVisibleToPlayer(
     }
     case 'harvest':
       return isTileExplored(state, viewerId, action.x, action.z);
+    case 'research':
     case 'endTurn':
       return false;
   }

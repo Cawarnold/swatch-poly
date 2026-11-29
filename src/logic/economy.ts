@@ -1,6 +1,7 @@
-import { UNIT_STATS } from '../config/constants';
+import { TECH_TREE, UNIT_STATS } from '../config/constants';
 import type { GameState, Unit, UnitType } from '../types/game';
 import { getPlayerIncome, getUnitAt } from './queries';
+import { hasTech } from './tech';
 
 export interface TrainCheckResult {
   ok: boolean;
@@ -23,6 +24,13 @@ export function canTrainUnit(
   if (!player) return { ok: false, reason: 'Player not found' };
 
   const stats = UNIT_STATS[unitType];
+  if (stats.requiredTech && !hasTech(state, player.id, stats.requiredTech)) {
+    return {
+      ok: false,
+      reason: `Requires ${TECH_TREE[stats.requiredTech].name}`,
+    };
+  }
+
   if (player.stars < stats.cost) {
     return { ok: false, reason: `Need ${stats.cost} Stars` };
   }
@@ -56,6 +64,7 @@ export function trainUnit(
     attack: stats.attack,
     defense: stats.defense,
     movement: stats.movement,
+    range: stats.range,
     hasMoved: true,
     hasAttacked: true,
     x: city.x,

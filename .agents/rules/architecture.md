@@ -18,3 +18,4 @@ Keep this file concise (< 50 lines). Put detailed designs, schemas, and feature 
 | [`docs/plans/m1-mvp.md`](../../docs/plans/m1-mvp.md) | Scaffolding or implementing Milestone 1 (Playable MVP) |
 | [`docs/plans/m2-combat-cities.md`](../../docs/plans/m2-combat-cities.md) | Implementing Milestone 2 (Combat, Villages, Territory & Leveling) |
 | [`docs/plans/m3-ai-match.md`](../../docs/plans/m3-ai-match.md) | Implementing Milestone 3 (AI Opponent, Seed Picker & Victory Loop) |
+| [`docs/plans/m4-tech-units-polish.md`](../../docs/plans/m4-tech-units-polish.md) | Implementing Milestone 4 (Tech Tree, Unit Roster, Save/Load & Polish) |

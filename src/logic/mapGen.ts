@@ -177,6 +177,7 @@ export function createInitialGame(
     stars: STARTING_STARS,
     isAI: false,
     exploredTiles: {},
+    unlockedTechs: {},
   };
 
   const p2: Player = {
@@ -186,6 +187,7 @@ export function createInitialGame(
     stars: STARTING_STARS,
     isAI: mode === 'vs-ai',
     exploredTiles: {},
+    unlockedTechs: {},
   };
 
   const c1: City = {
@@ -220,6 +222,7 @@ export function createInitialGame(
     attack: warriorStats.attack,
     defense: warriorStats.defense,
     movement: warriorStats.movement,
+    range: warriorStats.range,
     hasMoved: false,
     hasAttacked: false,
     x: p1Spawn.x,
@@ -235,6 +238,7 @@ export function createInitialGame(
     attack: warriorStats.attack,
     defense: warriorStats.defense,
     movement: warriorStats.movement,
+    range: warriorStats.range,
     hasMoved: false,
     hasAttacked: false,
     x: p2Spawn.x,

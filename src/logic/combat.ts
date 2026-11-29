@@ -1,10 +1,11 @@
 import {
   CITY_DEFENSE_BONUS,
+  MOUNTAIN_VISION_RADIUS,
   TERRAIN_DEFENSE_BONUS,
   VISION_RADIUS,
 } from '../config/constants';
 import type { GameState, TileKey, Unit } from '../types/game';
-import { chebyshevDistance, getNeighbors8, tileKey } from './coords';
+import { chebyshevDistance, getTilesInRadius, tileKey } from './coords';
 import { getCityAt, getTile, getUnitAt, isTileExplored } from './queries';
 import { revealTilesAround } from './visibility';
 
@@ -28,7 +29,7 @@ export function getDefenseBonus(state: GameState, defender: Unit): number {
 }
 
 /**
- * Authentic Battle of Polytopia combat formula.
+ * Authentic Battle of Polytopia combat formula (supporting melee & ranged units).
  */
 export function previewCombat(
   state: GameState,
@@ -61,7 +62,8 @@ export function previewCombat(
     (attackForce / totalDamage) * attacker.attack * 4.5,
   );
   const defenderDies = defender.hp - damageToDefender <= 0;
-  const inRetaliationRange = chebyshevDistance(attacker, defender) <= 1;
+  const distance = chebyshevDistance(attacker, defender);
+  const inRetaliationRange = distance <= defender.range;
 
   const damageToAttacker =
     !defenderDies && inRetaliationRange
@@ -88,11 +90,12 @@ export function getValidAttackTargets(state: GameState, unitId: string): TileKey
   if (unit.hasAttacked) return [];
 
   const targets: TileKey[] = [];
-  for (const neighbor of getNeighbors8(unit.x, unit.z, state.mapSize)) {
-    if (!isTileExplored(state, unit.ownerId, neighbor.x, neighbor.z)) continue;
-    const occupant = getUnitAt(state, neighbor.x, neighbor.z);
+  for (const coord of getTilesInRadius(unit.x, unit.z, unit.range, state.mapSize)) {
+    if (coord.x === unit.x && coord.z === unit.z) continue;
+    if (!isTileExplored(state, unit.ownerId, coord.x, coord.z)) continue;
+    const occupant = getUnitAt(state, coord.x, coord.z);
     if (occupant && occupant.ownerId !== unit.ownerId) {
-      targets.push(tileKey(neighbor.x, neighbor.z));
+      targets.push(tileKey(coord.x, coord.z));
     }
   }
   return targets;
@@ -116,33 +119,45 @@ export function attackUnit(
   if (!preview) return state;
 
   const attacker = state.units[attackerId];
+  const distance = chebyshevDistance(attacker, defender);
   const nextUnits: Record<string, Unit> = { ...state.units };
 
   if (preview.defenderDies) {
     delete nextUnits[defender.id];
-    // Melee advance onto conquered tile
+
+    // Melee units advance onto the conquered tile; ranged units hold their firing tile
+    if (distance <= 1) {
+      nextUnits[attacker.id] = {
+        ...attacker,
+        x: targetX,
+        z: targetZ,
+        hasMoved: true,
+        hasAttacked: true,
+      };
+      const tile = getTile(state, targetX, targetZ);
+      const radius =
+        tile?.terrain === 'mountain' ? MOUNTAIN_VISION_RADIUS : VISION_RADIUS;
+      return revealTilesAround(
+        { ...state, units: nextUnits },
+        attacker.ownerId,
+        targetX,
+        targetZ,
+        radius,
+      );
+    }
+
     nextUnits[attacker.id] = {
       ...attacker,
-      x: targetX,
-      z: targetZ,
       hasMoved: true,
       hasAttacked: true,
     };
-
-    const advancedState: GameState = {
+    return {
       ...state,
       units: nextUnits,
     };
-    return revealTilesAround(
-      advancedState,
-      attacker.ownerId,
-      targetX,
-      targetZ,
-      VISION_RADIUS,
-    );
   }
 
-  // Defender survives and retaliates
+  // Defender survives and retaliates (if attacker is within defender's range)
   nextUnits[defender.id] = {
     ...defender,
     hp: defender.hp - preview.damageToDefender,

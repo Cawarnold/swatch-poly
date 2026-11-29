@@ -1,8 +1,24 @@
-import { TERRAIN_PASSABLE, VISION_RADIUS } from '../config/constants';
-import type { Coord, GameState, TileKey } from '../types/game';
+import {
+  MOUNTAIN_VISION_RADIUS,
+  TERRAIN_PASSABLE,
+  VISION_RADIUS,
+} from '../config/constants';
+import type { Coord, GameState, TerrainType, TileKey } from '../types/game';
 import { getNeighbors8, tileKey } from './coords';
 import { getTile, getUnitAt } from './queries';
+import { hasTech } from './tech';
 import { revealTilesAround } from './visibility';
+
+export function isTerrainPassableForPlayer(
+  state: GameState,
+  playerId: string,
+  terrain: TerrainType,
+): boolean {
+  if (TERRAIN_PASSABLE[terrain]) return true;
+  if (terrain === 'mountain') return hasTech(state, playerId, 'climbing');
+  if (terrain === 'water') return hasTech(state, playerId, 'sailing');
+  return false;
+}
 
 export function getValidMoveTiles(state: GameState, unitId: string): TileKey[] {
   if (state.winnerId) return [];
@@ -29,12 +45,19 @@ export function getValidMoveTiles(state: GameState, unitId: string): TileKey[] {
       if (prevSteps !== undefined && prevSteps <= nextSteps) continue;
 
       const tile = getTile(state, next.x, next.z);
-      if (!tile || !TERRAIN_PASSABLE[tile.terrain]) continue;
+      if (!tile || !isTerrainPassableForPlayer(state, unit.ownerId, tile.terrain)) {
+        continue;
+      }
       if (getUnitAt(state, next.x, next.z)) continue;
 
       visited.set(nextKey, nextSteps);
       reachable.push(nextKey);
-      queue.push({ coord: next, steps: nextSteps });
+
+      // Rough terrain (forest/mountain/water) stops further multi-tile movement
+      const stopsMovement = tile.terrain !== 'plains';
+      if (!stopsMovement && nextSteps < unit.movement) {
+        queue.push({ coord: next, steps: nextSteps });
+      }
     }
   }
 
@@ -54,6 +77,12 @@ export function moveUnit(
   }
 
   const unit = state.units[unitId];
+  const destinationTile = getTile(state, targetX, targetZ);
+  const visionRadius =
+    destinationTile?.terrain === 'mountain'
+      ? MOUNTAIN_VISION_RADIUS
+      : VISION_RADIUS;
+
   const nextState: GameState = {
     ...state,
     units: {
@@ -67,5 +96,5 @@ export function moveUnit(
     },
   };
 
-  return revealTilesAround(nextState, unit.ownerId, targetX, targetZ, VISION_RADIUS);
+  return revealTilesAround(nextState, unit.ownerId, targetX, targetZ, visionRadius);
 }

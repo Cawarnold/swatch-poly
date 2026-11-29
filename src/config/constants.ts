@@ -1,9 +1,10 @@
-import type { ResourceType, TerrainType, UnitType } from '../types/game';
+import type { ResourceType, TechId, TerrainType, UnitType } from '../types/game';
 
 export const MAP_SIZE = 11;
 export const STARTING_STARS = 5;
 export const CAPITAL_BONUS_STARS = 1;
 export const VISION_RADIUS = 1;
+export const MOUNTAIN_VISION_RADIUS = 2;
 export const RESOURCE_HARVEST_COST = 2;
 export const CITY_DEFENSE_BONUS = 1.5;
 
@@ -36,7 +37,17 @@ export interface UnitStats {
   attack: number;
   defense: number;
   movement: number;
+  range: number;
+  requiredTech?: TechId;
 }
+
+export const UNIT_TYPES: readonly UnitType[] = [
+  'warrior',
+  'rider',
+  'archer',
+  'defender',
+  'swordsman',
+] as const;
 
 export const UNIT_STATS: Record<UnitType, UnitStats> = {
   warrior: {
@@ -46,6 +57,116 @@ export const UNIT_STATS: Record<UnitType, UnitStats> = {
     attack: 2,
     defense: 2,
     movement: 1,
+    range: 1,
+  },
+  rider: {
+    label: 'Rider',
+    cost: 3,
+    maxHp: 10,
+    attack: 2,
+    defense: 1,
+    movement: 2,
+    range: 1,
+    requiredTech: 'riding',
+  },
+  archer: {
+    label: 'Archer',
+    cost: 3,
+    maxHp: 10,
+    attack: 2,
+    defense: 1,
+    movement: 1,
+    range: 2,
+    requiredTech: 'archery',
+  },
+  defender: {
+    label: 'Defender',
+    cost: 3,
+    maxHp: 15,
+    attack: 1,
+    defense: 3,
+    movement: 1,
+    range: 1,
+    requiredTech: 'shields',
+  },
+  swordsman: {
+    label: 'Swordsman',
+    cost: 5,
+    maxHp: 15,
+    attack: 3,
+    defense: 3,
+    movement: 1,
+    range: 1,
+    requiredTech: 'smithery',
+  },
+};
+
+export interface TechDefinition {
+  id: TechId;
+  name: string;
+  tier: 1 | 2;
+  baseCost: number;
+  prereq?: TechId;
+  description: string;
+  unlocksUnit?: UnitType;
+}
+
+export const TECH_IDS: readonly TechId[] = [
+  'climbing',
+  'riding',
+  'archery',
+  'shields',
+  'sailing',
+  'smithery',
+] as const;
+
+export const TECH_TREE: Record<TechId, TechDefinition> = {
+  climbing: {
+    id: 'climbing',
+    name: 'Climbing',
+    tier: 1,
+    baseCost: 4,
+    description: 'Walk on Mountains & reveal 5×5 vision from peaks.',
+  },
+  riding: {
+    id: 'riding',
+    name: 'Riding',
+    tier: 1,
+    baseCost: 4,
+    description: 'Train fast Riders (MOV 2, 3 ★).',
+    unlocksUnit: 'rider',
+  },
+  archery: {
+    id: 'archery',
+    name: 'Archery',
+    tier: 1,
+    baseCost: 4,
+    description: 'Train ranged Archers (RNG 2, 3 ★).',
+    unlocksUnit: 'archer',
+  },
+  shields: {
+    id: 'shields',
+    name: 'Shields',
+    tier: 1,
+    baseCost: 4,
+    description: 'Train armored Defenders (HP 15, DEF 3, 3 ★).',
+    unlocksUnit: 'defender',
+  },
+  sailing: {
+    id: 'sailing',
+    name: 'Sailing',
+    tier: 1,
+    baseCost: 5,
+    description: 'Units can cross Water tiles by boat.',
+  },
+  smithery: {
+    id: 'smithery',
+    name: 'Smithery',
+    tier: 2,
+    baseCost: 5,
+    prereq: 'climbing',
+    description: 'Train elite Swordsmen (HP 15, ATK 3, DEF 3, 5 ★).',
+    unlocksUnit: 'swordsman',
   },
 };
 

@@ -102,6 +102,7 @@ export function Board() {
         const key = tileKey(unit.x, unit.z);
         if (!explored[key]) return null;
         const owner = game.players[unit.ownerId];
+        const tile = game.tiles[key];
         return (
           <UnitMesh
             key={unit.id}
@@ -112,6 +113,7 @@ export function Board() {
             isSelected={ui.selectedUnitId === unit.id}
             isAttackTarget={validAttackSet.has(key)}
             isOnCity={cityCoordSet.has(key)}
+            isOnWater={tile?.terrain === 'water'}
             isOwnedByActivePlayer={unit.ownerId === game.activePlayerId}
             onClick={clickTile}
             onHover={setHoveredTile}

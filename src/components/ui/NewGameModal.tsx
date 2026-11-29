@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useGameStore } from '../../store/useGameStore';
 import type { GameMode } from '../../types/game';
 
@@ -8,17 +8,26 @@ function randomSeed(): number {
 
 export function NewGameModal() {
   const isOpen = useGameStore((s) => s.ui.isNewGameModalOpen);
+  const hasQuickSave = useGameStore((s) => s.ui.hasQuickSave);
   const currentMode = useGameStore((s) => s.game.mode);
+  const currentSeed = useGameStore((s) => s.game.seed);
   const setNewGameModalOpen = useGameStore((s) => s.setNewGameModalOpen);
   const newGame = useGameStore((s) => s.newGame);
+  const quickSave = useGameStore((s) => s.quickSave);
+  const quickLoad = useGameStore((s) => s.quickLoad);
+  const exportSaveJson = useGameStore((s) => s.exportSaveJson);
+  const importSaveJson = useGameStore((s) => s.importSaveJson);
 
   const [mode, setMode] = useState<GameMode>(currentMode);
   const [seedInput, setSeedInput] = useState<string>(() => String(randomSeed()));
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setMode(currentMode);
       setSeedInput(String(randomSeed()));
+      setStatusMsg(null);
     }
   }, [isOpen, currentMode]);
 
@@ -30,11 +39,44 @@ export function NewGameModal() {
     newGame(seed, mode);
   };
 
+  const handleQuickSave = () => {
+    const ok = quickSave();
+    setStatusMsg(ok ? 'Quick Save stored in browser.' : 'Failed to save.');
+  };
+
+  const handleQuickLoad = () => {
+    const res = quickLoad();
+    if (!res.ok) setStatusMsg(res.error ?? 'Failed to load.');
+  };
+
+  const handleExport = () => {
+    const json = exportSaveJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `swatchpoly-seed-${currentSeed}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatusMsg('Exported save JSON.');
+  };
+
+  const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const res = importSaveJson(text);
+    if (!res.ok) {
+      setStatusMsg(res.error ?? 'Invalid save file.');
+    }
+    e.target.value = '';
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm">
       <div className="w-full max-w-sm rounded-3xl border border-white/20 bg-slate-900/95 p-6 text-white shadow-2xl">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold tracking-tight">New Match</h2>
+          <h2 className="text-lg font-extrabold tracking-tight">Match Menu</h2>
           <button
             type="button"
             onClick={() => setNewGameModalOpen(false)}
@@ -45,9 +87,62 @@ export function NewGameModal() {
           </button>
         </div>
 
+        {/* Save / Load section */}
+        <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/60 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Save & Load
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleQuickSave}
+              className="cursor-pointer rounded-xl border border-white/15 bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
+            >
+              Quick Save
+            </button>
+            <button
+              type="button"
+              disabled={!hasQuickSave}
+              onClick={handleQuickLoad}
+              className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                hasQuickSave
+                  ? 'cursor-pointer border-white/15 bg-slate-800 text-white hover:bg-slate-700'
+                  : 'cursor-not-allowed border-white/5 bg-slate-900 text-slate-500'
+              }`}
+            >
+              Quick Load
+            </button>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="cursor-pointer rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-[11px] font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            >
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="cursor-pointer rounded-xl border border-white/10 bg-slate-900 px-3 py-1.5 text-[11px] font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            >
+              Import JSON
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportFile}
+              className="hidden"
+            />
+          </div>
+          {statusMsg && (
+            <div className="mt-2 text-[11px] text-emerald-300">{statusMsg}</div>
+          )}
+        </div>
+
+        {/* New Match section */}
         <div className="mt-4">
           <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Mode
+            New Match Mode
           </label>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <button
@@ -103,13 +198,13 @@ export function NewGameModal() {
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-2">
+        <div className="mt-5 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => setNewGameModalOpen(false)}
             className="cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white"
           >
-            Cancel
+            Close
           </button>
           <button
             type="button"
