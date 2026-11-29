@@ -2,7 +2,16 @@
 
 A 3D low-poly turn-based strategy game inspired by *The Battle of Polytopia*, built with Vite, React, TypeScript, React Three Fiber, Zustand, and Tailwind CSS.
 
-> **Status:** Planning phase — architecture, folder structure, and design specs are being finalized before scaffolding the Vite application.
+> **Status:** Milestone 1 (Playable Single-Player MVP) implemented — run `npm run dev` to play in your browser.
+
+## Getting Started
+
+```bash
+npm install
+npm run dev      # Start local dev server at http://localhost:5173
+npm test         # Run pure logic unit tests (Vitest)
+npm run build    # Type-check and build production bundle
+```
 
 ## Project Structure
 

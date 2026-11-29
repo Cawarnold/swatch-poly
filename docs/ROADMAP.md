@@ -3,18 +3,18 @@
 ## Milestone 0: Planning & Repo Foundation *(Current)*
 - [x] Establish repository & folder structure
 - [x] Lock in governance rules (`.agents/rules/architecture.md` & `AGENTS.md`)
-- [ ] Review and refine [`docs/GDD.md`](GDD.md) and [`docs/plans/m1-mvp.md`](plans/m1-mvp.md)
-- [ ] Finalize MVP type contracts before scaffolding
+- [x] Review and refine [`docs/GDD.md`](GDD.md) and [`docs/plans/m1-mvp.md`](plans/m1-mvp.md)
+- [x] Finalize MVP type contracts before scaffolding
 
-## Milestone 1: Playable Single-Player MVP
-*Branching note: once Milestone 1 is working on `main`, switch to feature branches + PRs for all subsequent milestones.*
-- [ ] Scaffold Vite + React + TypeScript + R3F v9 / Drei v10 + Zustand + Tailwind v4 + Vitest
-- [ ] Implement core types (`src/types/game.ts`) and constants (`src/config/constants.ts`)
-- [ ] Implement pure `src/logic/` modules (`coords`, `rng`, `mapGen`, `visibility`, `movement`, `economy`) + Vitest test suite
-- [ ] Wire `src/store/useGameStore.ts` (`game` + `ui` slices)
-- [ ] Build low-poly 3D scene (`src/components/canvas/`) with isometric camera & clouds
-- [ ] Build 2D HUD (`src/components/ui/`: TopBar, ActionBar, End Turn)
-- [ ] Verify build, unit tests, and interactive browser playtest
+## Milestone 1: Playable Single-Player MVP *(Complete)*
+*Branching note: now that Milestone 1 is working on `main`, switch to feature branches + PRs for all subsequent milestones.*
+- [x] Scaffold Vite + React + TypeScript + R3F v9 / Drei v10 + Zustand + Tailwind v4 + Vitest
+- [x] Implement core types (`src/types/game.ts`) and constants (`src/config/constants.ts`)
+- [x] Implement pure `src/logic/` modules (`coords`, `rng`, `mapGen`, `visibility`, `movement`, `economy`) + Vitest test suite
+- [x] Wire `src/store/useGameStore.ts` (`game` + `ui` slices)
+- [x] Build low-poly 3D scene (`src/components/canvas/`) with isometric camera & clouds
+- [x] Build 2D HUD (`src/components/ui/`: TopBar, ActionBar, End Turn)
+- [x] Verify build, unit tests, and interactive browser playtest
 
 ## Milestone 2: Combat, Territory & Cities *(via feature branches + PRs)*
 - [ ] Second faction (hotseat / passive opponent) to test multi-player state

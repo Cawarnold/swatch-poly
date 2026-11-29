@@ -1,0 +1,62 @@
+export type TerrainType = 'water' | 'plains' | 'forest' | 'mountain';
+export type UnitType = 'warrior';
+export type TileKey = string; // Always produced by tileKey(x, z) -> `${x},${z}`
+
+export interface Coord {
+  x: number;
+  z: number;
+}
+
+export interface Tile {
+  x: number;
+  z: number;
+  terrain: TerrainType;
+}
+
+export interface Player {
+  id: string;
+  name: string;
+  color: string;
+  stars: number;
+  isAI: boolean;
+  exploredTiles: Record<TileKey, true>;
+}
+
+export interface Unit {
+  id: string;
+  ownerId: string;
+  type: UnitType;
+  hp: number;
+  maxHp: number;
+  attack: number;
+  defense: number;
+  movement: number;
+  hasMoved: boolean;
+  hasAttacked: boolean;
+  x: number;
+  z: number;
+}
+
+export interface City {
+  id: string;
+  ownerId: string;
+  name: string;
+  level: number;
+  population: number;
+  isCapital: boolean;
+  x: number;
+  z: number;
+}
+
+export interface GameState {
+  seed: number;
+  mapSize: number;
+  turn: number;
+  activePlayerId: string;
+  playerOrder: string[];
+  nextEntityId: number;
+  players: Record<string, Player>;
+  tiles: Record<TileKey, Tile>;
+  units: Record<string, Unit>;
+  cities: Record<string, City>;
+}

@@ -1,0 +1,115 @@
+import { UNIT_STATS } from '../config/constants';
+import type { GameState, Unit, UnitType } from '../types/game';
+import { getPlayerIncome, getUnitAt } from './queries';
+
+export interface TrainCheckResult {
+  ok: boolean;
+  reason?: string;
+}
+
+export function canTrainUnit(
+  state: GameState,
+  cityId: string,
+  unitType: UnitType,
+): TrainCheckResult {
+  const city = state.cities[cityId];
+  if (!city) return { ok: false, reason: 'City not found' };
+  if (city.ownerId !== state.activePlayerId) {
+    return { ok: false, reason: 'Not your city' };
+  }
+
+  const player = state.players[city.ownerId];
+  if (!player) return { ok: false, reason: 'Player not found' };
+
+  const stats = UNIT_STATS[unitType];
+  if (player.stars < stats.cost) {
+    return { ok: false, reason: `Need ${stats.cost} Stars` };
+  }
+
+  if (getUnitAt(state, city.x, city.z)) {
+    return { ok: false, reason: 'Move the unit off this city first' };
+  }
+
+  return { ok: true };
+}
+
+export function trainUnit(
+  state: GameState,
+  cityId: string,
+  unitType: UnitType,
+): GameState {
+  const check = canTrainUnit(state, cityId, unitType);
+  if (!check.ok) return state;
+
+  const city = state.cities[cityId];
+  const player = state.players[city.ownerId];
+  const stats = UNIT_STATS[unitType];
+  const newUnitId = `unit-${state.nextEntityId}`;
+
+  const newUnit: Unit = {
+    id: newUnitId,
+    ownerId: city.ownerId,
+    type: unitType,
+    hp: stats.maxHp,
+    maxHp: stats.maxHp,
+    attack: stats.attack,
+    defense: stats.defense,
+    movement: stats.movement,
+    hasMoved: true,
+    hasAttacked: true,
+    x: city.x,
+    z: city.z,
+  };
+
+  return {
+    ...state,
+    nextEntityId: state.nextEntityId + 1,
+    players: {
+      ...state.players,
+      [player.id]: {
+        ...player,
+        stars: player.stars - stats.cost,
+      },
+    },
+    units: {
+      ...state.units,
+      [newUnitId]: newUnit,
+    },
+  };
+}
+
+export function endTurn(state: GameState): GameState {
+  const currentIndex = state.playerOrder.indexOf(state.activePlayerId);
+  const nextIndex = (currentIndex + 1) % state.playerOrder.length;
+  const wrapped = nextIndex === 0;
+  const nextPlayerId = state.playerOrder[nextIndex];
+  const nextPlayer = state.players[nextPlayerId];
+  const income = getPlayerIncome(state, nextPlayerId);
+
+  const nextUnits: Record<string, Unit> = {};
+  for (const [id, unit] of Object.entries(state.units)) {
+    if (unit.ownerId === nextPlayerId) {
+      nextUnits[id] = {
+        ...unit,
+        hasMoved: false,
+        hasAttacked: false,
+      };
+    } else {
+      nextUnits[id] = unit;
+    }
+  }
+
+  return {
+    ...state,
+    turn: wrapped ? state.turn + 1 : state.turn,
+    activePlayerId: nextPlayerId,
+    players: {
+      ...state.players,
+      [nextPlayerId]: {
+        ...nextPlayer,
+        stars: nextPlayer.stars + income,
+      },
+    },
+    units: nextUnits,
+  };
+}
