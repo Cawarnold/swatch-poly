@@ -5,6 +5,7 @@ import { getTile, getUnitAt } from './queries';
 import { revealTilesAround } from './visibility';
 
 export function getValidMoveTiles(state: GameState, unitId: string): TileKey[] {
+  if (state.winnerId) return [];
   const unit = state.units[unitId];
   if (!unit) return [];
   if (unit.ownerId !== state.activePlayerId) return [];

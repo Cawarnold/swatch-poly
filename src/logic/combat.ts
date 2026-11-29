@@ -81,6 +81,7 @@ export function previewCombat(
 }
 
 export function getValidAttackTargets(state: GameState, unitId: string): TileKey[] {
+  if (state.winnerId) return [];
   const unit = state.units[unitId];
   if (!unit) return [];
   if (unit.ownerId !== state.activePlayerId) return [];

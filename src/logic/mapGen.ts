@@ -7,7 +7,16 @@ import {
   UNIT_STATS,
   VISION_RADIUS,
 } from '../config/constants';
-import type { City, Coord, GameState, Player, TerrainType, Tile, Unit } from '../types/game';
+import type {
+  City,
+  Coord,
+  GameMode,
+  GameState,
+  Player,
+  TerrainType,
+  Tile,
+  Unit,
+} from '../types/game';
 import { claimTerritory } from './cities';
 import { chebyshevDistance, getNeighbors8, getTilesInRadius, tileKey } from './coords';
 import { createRng, randomInt } from './rng';
@@ -95,7 +104,11 @@ function pickSpawnInBox(
   return candidates[randomInt(rng, 0, candidates.length - 1)];
 }
 
-export function createInitialGame(seed: number, mapSize = MAP_SIZE): GameState {
+export function createInitialGame(
+  seed: number,
+  mapSize = MAP_SIZE,
+  mode: GameMode = 'vs-ai',
+): GameState {
   const normalizedSeed = seed >>> 0;
   const rng = createRng(normalizedSeed);
   const elevationNoise = createValueNoise2D(normalizedSeed ^ 0x9e3779b9, 4);
@@ -168,10 +181,10 @@ export function createInitialGame(seed: number, mapSize = MAP_SIZE): GameState {
 
   const p2: Player = {
     id: 'p2',
-    name: 'Player 2',
+    name: mode === 'vs-ai' ? 'Player 2 (AI)' : 'Player 2',
     color: PLAYER_COLORS[1],
     stars: STARTING_STARS,
-    isAI: false,
+    isAI: mode === 'vs-ai',
     exploredTiles: {},
   };
 
@@ -303,10 +316,12 @@ export function createInitialGame(seed: number, mapSize = MAP_SIZE): GameState {
   let state: GameState = {
     seed: normalizedSeed,
     mapSize,
+    mode,
     turn: 1,
     activePlayerId: 'p1',
     playerOrder: ['p1', 'p2'],
     nextEntityId: 3,
+    winnerId: null,
     players: { p1, p2 },
     tiles,
     units: { [u1.id]: u1, [u2.id]: u2 },

@@ -1,6 +1,7 @@
 export type TerrainType = 'water' | 'plains' | 'forest' | 'mountain';
 export type ResourceType = 'fruit' | 'game';
 export type UnitType = 'warrior';
+export type GameMode = 'vs-ai' | 'hotseat';
 export type TileKey = string; // Always produced by tileKey(x, z) -> `${x},${z}`
 
 export interface Coord {
@@ -55,10 +56,12 @@ export interface City {
 export interface GameState {
   seed: number;
   mapSize: number;
+  mode: GameMode;
   turn: number;
   activePlayerId: string;
   playerOrder: string[];
   nextEntityId: number;
+  winnerId: string | null;
   players: Record<string, Player>;
   tiles: Record<TileKey, Tile>;
   units: Record<string, Unit>;

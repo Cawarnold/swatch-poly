@@ -2,7 +2,7 @@
 
 A 3D low-poly turn-based strategy game inspired by *The Battle of Polytopia*, built with Vite, React, TypeScript, React Three Fiber, Zustand, and Tailwind CSS.
 
-> **Status:** Milestone 1 (Playable Single-Player MVP) implemented — run `npm run dev` to play in your browser.
+> **Status:** Milestone 3 (vs AI Opponent, Combat, Cities & Domination Match Loop) implemented — run `npm run dev` to play in your browser.
 
 ## Getting Started
 

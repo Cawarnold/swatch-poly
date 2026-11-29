@@ -22,9 +22,9 @@
 - [x] Neutral villages & city capture
 - [x] City 3×3 borders, harvestable resources, population & city leveling
 
-## Milestone 3: AI Opponent & Match Loop *(via feature branches + PRs)*
-- [ ] Headless AI agent running purely against `src/logic/`
-- [ ] Turn transition flow, victory/defeat conditions, rematch / seed picker
+## Milestone 3: AI Opponent & Match Loop *(Complete)*
+- [x] Headless, fog-respecting AI agent running purely against `src/logic/`
+- [x] Paced AI turn transition, Domination victory/defeat overlay, rematch & seed/mode picker
 
 ## Milestone 4: Tech Tree, Swatch Factions & Polish *(via feature branches + PRs)*
 - [ ] Tech tree unlocking terrain movement (Climbing, Sailing), resources, and unit types

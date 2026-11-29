@@ -1,6 +1,7 @@
 import { CITY_NAMES, RESOURCE_HARVEST_COST } from '../config/constants';
 import type { City, GameState, ResourceType } from '../types/game';
 import { getTilesInRadius, tileKey } from './coords';
+import { applyWinnerCheck } from './match';
 import { getCityAt, getTile, isTileExplored } from './queries';
 
 export interface CaptureCheckResult {
@@ -47,6 +48,7 @@ export function canCaptureAtUnit(
   state: GameState,
   unitId: string,
 ): CaptureCheckResult {
+  if (state.winnerId) return { ok: false, reason: 'Match has ended' };
   const unit = state.units[unitId];
   if (!unit) return { ok: false, reason: 'Unit not found' };
   if (unit.ownerId !== state.activePlayerId) {
@@ -158,7 +160,7 @@ export function captureAtUnit(state: GameState, unitId: string): GameState {
     },
   };
 
-  return claimTerritory(capturedState, enemyCity.id);
+  return applyWinnerCheck(claimTerritory(capturedState, enemyCity.id));
 }
 
 export function canHarvestResource(
@@ -166,6 +168,7 @@ export function canHarvestResource(
   x: number,
   z: number,
 ): HarvestCheckResult {
+  if (state.winnerId) return { ok: false, reason: 'Match has ended' };
   const tile = getTile(state, x, z);
   if (!tile || !tile.resource) {
     return { ok: false };

@@ -13,8 +13,8 @@ export function Board() {
   const setHoveredTile = useGameStore((s) => s.setHoveredTile);
 
   const boardCenter = (game.mapSize - 1) / 2;
-  const activePlayer = game.players[game.activePlayerId];
-  const explored = activePlayer.exploredTiles;
+  const viewingPlayer = game.players[ui.viewingPlayerId];
+  const explored = viewingPlayer.exploredTiles;
 
   const validMoveSet = useMemo(() => new Set(ui.validMoveKeys), [ui.validMoveKeys]);
   const validAttackSet = useMemo(() => new Set(ui.validAttackKeys), [ui.validAttackKeys]);

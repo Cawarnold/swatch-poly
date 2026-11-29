@@ -2,11 +2,12 @@ import { useGameStore } from '../../store/useGameStore';
 
 export function TopBar() {
   const game = useGameStore((s) => s.game);
-  const income = useGameStore((s) => s.ui.activePlayerIncome);
-  const newGame = useGameStore((s) => s.newGame);
+  const ui = useGameStore((s) => s.ui);
+  const setNewGameModalOpen = useGameStore((s) => s.setNewGameModalOpen);
 
-  const player = game.players[game.activePlayerId];
-  const exploredCount = Object.keys(player.exploredTiles).length;
+  const activePlayer = game.players[game.activePlayerId];
+  const viewingPlayer = game.players[ui.viewingPlayerId];
+  const exploredCount = Object.keys(viewingPlayer.exploredTiles).length;
   const totalTiles = game.mapSize * game.mapSize;
 
   return (
@@ -15,11 +16,14 @@ export function TopBar() {
         <div className="flex items-center gap-2 pr-3 border-r border-white/15">
           <span className="text-sm font-bold tracking-wide">SwatchPoly</span>
           <span
-            className="rounded-full px-2 py-0.5 text-[11px] font-bold text-white shadow-sm"
-            style={{ backgroundColor: player.color }}
+            className="flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm"
+            style={{ backgroundColor: activePlayer.color }}
             data-testid="active-player"
           >
-            {player.name}
+            {ui.isAiThinking && (
+              <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+            )}
+            {activePlayer.name}
           </span>
         </div>
 
@@ -34,9 +38,11 @@ export function TopBar() {
           <div className="flex items-baseline gap-1.5">
             <span className="text-amber-400">★</span>
             <span className="font-bold tabular-nums text-amber-300" data-testid="stars-value">
-              {player.stars}
+              {viewingPlayer.stars}
             </span>
-            <span className="text-xs font-medium text-emerald-300">(+{income}/turn)</span>
+            <span className="text-xs font-medium text-emerald-300">
+              (+{ui.viewingPlayerIncome}/turn)
+            </span>
           </div>
 
           <div className="hidden sm:flex items-baseline gap-1.5">
@@ -45,15 +51,20 @@ export function TopBar() {
               {exploredCount}/{totalTiles}
             </span>
           </div>
+
+          <div className="hidden md:flex items-baseline gap-1 text-xs text-slate-400">
+            <span>Seed</span>
+            <span className="font-mono text-slate-300">#{game.seed}</span>
+          </div>
         </div>
       </div>
 
       <button
         type="button"
-        onClick={() => newGame()}
+        onClick={() => setNewGameModalOpen(true)}
         className="pointer-events-auto cursor-pointer rounded-xl border border-white/15 bg-slate-900/85 px-3.5 py-2 text-xs font-semibold text-slate-200 shadow-lg backdrop-blur-md transition hover:border-white/30 hover:bg-slate-800/90 hover:text-white active:scale-95"
       >
-        New Map
+        New Game
       </button>
     </header>
   );

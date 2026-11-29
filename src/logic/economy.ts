@@ -12,6 +12,7 @@ export function canTrainUnit(
   cityId: string,
   unitType: UnitType,
 ): TrainCheckResult {
+  if (state.winnerId) return { ok: false, reason: 'Match has ended' };
   const city = state.cities[cityId];
   if (!city) return { ok: false, reason: 'City not found' };
   if (city.ownerId !== state.activePlayerId) {
@@ -79,6 +80,7 @@ export function trainUnit(
 }
 
 export function endTurn(state: GameState): GameState {
+  if (state.winnerId) return state;
   const currentIndex = state.playerOrder.indexOf(state.activePlayerId);
   const nextIndex = (currentIndex + 1) % state.playerOrder.length;
   const wrapped = nextIndex === 0;
