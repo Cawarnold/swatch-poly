@@ -8,12 +8,13 @@ A 3D low-poly turn-based strategy game inspired by *The Battle of Polytopia*, bu
 
 ```text
 swatch-poly/
-├── .agents/rules/architecture.md  # Strict layer boundaries & determinism rules
-├── AGENTS.md                      # Cross-agent entrypoint & quick reference
+├── .agents/rules/architecture.md  # Compact guardrails & plan index
+├── AGENTS.md                      # Cross-agent pointer to architecture.md
 ├── docs/
 │   ├── GDD.md                     # Game Design Document (mechanics, swatches, tech)
 │   ├── ROADMAP.md                 # Phased development milestones
-│   └── MVP_SPEC.md                # Refined specification for Milestone 1 (MVP)
+│   └── plans/
+│       └── m1-mvp.md              # Milestone 1 (Playable MVP) plan
 └── src/
     ├── types/                     # Pure TypeScript domain interfaces
     ├── config/                    # Balance constants, terrain rules, palettes

@@ -1,0 +1,18 @@
+# SwatchPoly — Architecture Guardrails & Plan Index
+
+Keep this file concise (< 50 lines). Put detailed designs, schemas, and feature specs in `docs/` or `docs/plans/` and link them below.
+
+## Non-Negotiable Guardrails
+- **Pure logic (`src/logic/`):** Zero imports from React, Zustand, Three.js, R3F, Drei, or DOM APIs. Only import from `src/types/`, `src/config/`, and sibling `src/logic/` files. Pure functions, seeded RNG (`src/logic/rng.ts`, never `Math.random()`), single `tileKey(x, z)` helper (`src/logic/coords.ts`), and mandatory Vitest tests in `src/logic/__tests__/`.
+- **Single state gateway (`src/store/useGameStore.ts`):** All live state mutations go through thin Zustand actions delegating to `src/logic/`. Keep serializable `game: GameState` separate from transient `ui: UIState`.
+- **Visual-only views (`src/components/`):** `canvas/` (R3F 3D) and `ui/` (Tailwind 2D) read via selectors and dispatch store actions. Zero game rules in components.
+- **Data integrity:** Unit and city `(x, z)` live only on `Unit`/`City` (no unverified back-pointers on `Tile`). Movement and vision use an 8-directional (Chebyshev) square grid unless overridden by a unit ability.
+- **Plan before building:** Align on scope in `docs/plans/` before writing non-trivial code.
+- **Human-owned Git (Option A):** Never run `git commit`, `git push`, or merge PRs unless explicitly asked in that turn. Work on `main` through Milestone 1; use feature branches (`feat/*`, `fix/*`) + PRs thereafter.
+
+## Plans & Docs Index (Read On Demand)
+| Document | Read When... |
+| :--- | :--- |
+| [`docs/GDD.md`](../../docs/GDD.md) | Designing mechanics, terrain, combat, tech tree, or swatch aesthetics |
+| [`docs/ROADMAP.md`](../../docs/ROADMAP.md) | Checking current milestone, priorities, or upcoming work |
+| [`docs/plans/m1-mvp.md`](../../docs/plans/m1-mvp.md) | Scaffolding or implementing Milestone 1 (Playable MVP) |

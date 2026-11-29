@@ -1,0 +1,32 @@
+# SwatchPoly — Roadmap
+
+## Milestone 0: Planning & Repo Foundation *(Current)*
+- [x] Establish repository & folder structure
+- [x] Lock in governance rules (`.agents/rules/architecture.md` & `AGENTS.md`)
+- [ ] Review and refine [`docs/GDD.md`](GDD.md) and [`docs/plans/m1-mvp.md`](plans/m1-mvp.md)
+- [ ] Finalize MVP type contracts before scaffolding
+
+## Milestone 1: Playable Single-Player MVP
+*Branching note: once Milestone 1 is working on `main`, switch to feature branches + PRs for all subsequent milestones.*
+- [ ] Scaffold Vite + React + TypeScript + R3F v9 / Drei v10 + Zustand + Tailwind v4 + Vitest
+- [ ] Implement core types (`src/types/game.ts`) and constants (`src/config/constants.ts`)
+- [ ] Implement pure `src/logic/` modules (`coords`, `rng`, `mapGen`, `visibility`, `movement`, `economy`) + Vitest test suite
+- [ ] Wire `src/store/useGameStore.ts` (`game` + `ui` slices)
+- [ ] Build low-poly 3D scene (`src/components/canvas/`) with isometric camera & clouds
+- [ ] Build 2D HUD (`src/components/ui/`: TopBar, ActionBar, End Turn)
+- [ ] Verify build, unit tests, and interactive browser playtest
+
+## Milestone 2: Combat, Territory & Cities *(via feature branches + PRs)*
+- [ ] Second faction (hotseat / passive opponent) to test multi-player state
+- [ ] Attack resolution, counterattack math, HP bars, unit death
+- [ ] Neutral villages & city capture
+- [ ] City 3×3 borders, harvestable resources, population & city leveling
+
+## Milestone 3: AI Opponent & Match Loop *(via feature branches + PRs)*
+- [ ] Headless AI agent running purely against `src/logic/`
+- [ ] Turn transition flow, victory/defeat conditions, rematch / seed picker
+
+## Milestone 4: Tech Tree, Swatch Factions & Polish *(via feature branches + PRs)*
+- [ ] Tech tree unlocking terrain movement (Climbing, Sailing), resources, and unit types
+- [ ] Distinct Swatch tribes with unique starting techs and color palettes
+- [ ] Audio cues, smooth unit movement animations, save/load (`JSON` export/import of `GameState`)
