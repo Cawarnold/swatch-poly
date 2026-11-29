@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
+import { getPopulationForNextLevel } from '../../logic/cities';
 import { tileKey } from '../../logic/coords';
 import { useGameStore } from '../../store/useGameStore';
 import { CityMesh } from './CityMesh';
-import { TileMesh } from './TileMesh';
+import { TileMesh, type BorderEdges } from './TileMesh';
 import { UnitMesh } from './UnitMesh';
 
 export function Board() {
@@ -16,6 +17,7 @@ export function Board() {
   const explored = activePlayer.exploredTiles;
 
   const validMoveSet = useMemo(() => new Set(ui.validMoveKeys), [ui.validMoveKeys]);
+  const validAttackSet = useMemo(() => new Set(ui.validAttackKeys), [ui.validAttackKeys]);
 
   const cityCoordSet = useMemo(() => {
     const set = new Set<string>();
@@ -24,6 +26,16 @@ export function Board() {
     }
     return set;
   }, [game.cities]);
+
+  const territoryOwnerByKey = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const [key, tile] of Object.entries(game.tiles)) {
+      if (!tile.territoryCityId) continue;
+      const city = game.cities[tile.territoryCityId];
+      if (city) map.set(key, city.ownerId);
+    }
+    return map;
+  }, [game.tiles, game.cities]);
 
   return (
     <group>
@@ -34,20 +46,38 @@ export function Board() {
       </mesh>
 
       {/* Grid Tiles */}
-      {Object.entries(game.tiles).map(([key, tile]) => (
-        <TileMesh
-          key={key}
-          tile={tile}
-          tileKeyStr={key}
-          boardCenter={boardCenter}
-          isExplored={Boolean(explored[key])}
-          isHovered={ui.hoveredTileKey === key}
-          isValidMove={validMoveSet.has(key)}
-          hasCity={cityCoordSet.has(key)}
-          onClick={clickTile}
-          onHover={setHoveredTile}
-        />
-      ))}
+      {Object.entries(game.tiles).map(([key, tile]) => {
+        const ownerId = territoryOwnerByKey.get(key);
+        const territoryColor = ownerId ? game.players[ownerId]?.color : undefined;
+        let borderEdges: BorderEdges | undefined;
+        if (ownerId) {
+          borderEdges = {
+            n: territoryOwnerByKey.get(tileKey(tile.x, tile.z - 1)) !== ownerId,
+            s: territoryOwnerByKey.get(tileKey(tile.x, tile.z + 1)) !== ownerId,
+            w: territoryOwnerByKey.get(tileKey(tile.x - 1, tile.z)) !== ownerId,
+            e: territoryOwnerByKey.get(tileKey(tile.x + 1, tile.z)) !== ownerId,
+          };
+        }
+
+        return (
+          <TileMesh
+            key={key}
+            tile={tile}
+            tileKeyStr={key}
+            boardCenter={boardCenter}
+            isExplored={Boolean(explored[key])}
+            isHovered={ui.hoveredTileKey === key}
+            isSelected={ui.selectedTileKey === key}
+            isValidMove={validMoveSet.has(key)}
+            isValidAttack={validAttackSet.has(key)}
+            hasCity={cityCoordSet.has(key)}
+            territoryColor={territoryColor}
+            borderEdges={borderEdges}
+            onClick={clickTile}
+            onHover={setHoveredTile}
+          />
+        );
+      })}
 
       {/* Cities (only shown on explored tiles) */}
       {Object.values(game.cities).map((city) => {
@@ -59,6 +89,7 @@ export function Board() {
             key={city.id}
             city={city}
             color={owner?.color ?? '#2563eb'}
+            nextLevelPop={getPopulationForNextLevel(city.level)}
             boardCenter={boardCenter}
             isSelected={ui.selectedCityId === city.id}
             onClick={clickTile}
@@ -75,11 +106,15 @@ export function Board() {
           <UnitMesh
             key={unit.id}
             unit={unit}
+            tileKeyStr={key}
             color={owner?.color ?? '#2563eb'}
             boardCenter={boardCenter}
             isSelected={ui.selectedUnitId === unit.id}
+            isAttackTarget={validAttackSet.has(key)}
             isOnCity={cityCoordSet.has(key)}
+            isOwnedByActivePlayer={unit.ownerId === game.activePlayerId}
             onClick={clickTile}
+            onHover={setHoveredTile}
           />
         );
       })}

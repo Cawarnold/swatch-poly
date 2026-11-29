@@ -1,5 +1,5 @@
 import {
-  CAPITAL_NAMES,
+  CITY_NAMES,
   MAP_SIZE,
   PLAYER_COLORS,
   STARTING_STARS,
@@ -7,8 +7,9 @@ import {
   UNIT_STATS,
   VISION_RADIUS,
 } from '../config/constants';
-import type { City, GameState, Player, TerrainType, Tile, Unit } from '../types/game';
-import { getNeighbors8, tileKey } from './coords';
+import type { City, Coord, GameState, Player, TerrainType, Tile, Unit } from '../types/game';
+import { claimTerritory } from './cities';
+import { chebyshevDistance, getNeighbors8, getTilesInRadius, tileKey } from './coords';
 import { createRng, randomInt } from './rng';
 import { revealTilesAround } from './visibility';
 
@@ -44,6 +45,56 @@ function createValueNoise2D(seed: number, gridSize: number): (x: number, z: numb
   };
 }
 
+function ensurePassableSpawn(
+  tiles: Record<string, Tile>,
+  coord: Coord,
+  mapSize: number,
+): void {
+  tiles[tileKey(coord.x, coord.z)] = {
+    x: coord.x,
+    z: coord.z,
+    terrain: 'plains',
+  };
+
+  const neighbors = getNeighbors8(coord.x, coord.z, mapSize);
+  let passableCount = neighbors.filter(
+    (n) => TERRAIN_PASSABLE[tiles[tileKey(n.x, n.z)].terrain],
+  ).length;
+
+  for (const n of neighbors) {
+    if (passableCount >= 3) break;
+    const isEdge = n.x === 0 || n.z === 0 || n.x === mapSize - 1 || n.z === mapSize - 1;
+    if (isEdge) continue;
+    const key = tileKey(n.x, n.z);
+    if (!TERRAIN_PASSABLE[tiles[key].terrain]) {
+      tiles[key] = { x: n.x, z: n.z, terrain: 'plains' };
+      passableCount++;
+    }
+  }
+}
+
+function pickSpawnInBox(
+  tiles: Record<string, Tile>,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+  fallback: Coord,
+  rng: () => number,
+): Coord {
+  const candidates: Coord[] = [];
+  for (let z = minZ; z <= maxZ; z++) {
+    for (let x = minX; x <= maxX; x++) {
+      const tile = tiles[tileKey(x, z)];
+      if (tile && (tile.terrain === 'plains' || tile.terrain === 'forest')) {
+        candidates.push({ x, z });
+      }
+    }
+  }
+  if (candidates.length === 0) return fallback;
+  return candidates[randomInt(rng, 0, candidates.length - 1)];
+}
+
 export function createInitialGame(seed: number, mapSize = MAP_SIZE): GameState {
   const normalizedSeed = seed >>> 0;
   const rng = createRng(normalizedSeed);
@@ -64,14 +115,14 @@ export function createInitialGame(seed: number, mapSize = MAP_SIZE): GameState {
         const dz = (z - center) / maxRadius;
         const dist = Math.sqrt(dx * dx + dz * dz);
         const elevation = elevationNoise(x / (mapSize - 1), z / (mapSize - 1));
-        const islandScore = 1 - dist * 0.92 + (elevation - 0.5) * 0.55;
+        const islandScore = 1 - dist * 0.85 + (elevation - 0.5) * 0.5;
 
-        if (islandScore > 0.34) {
+        if (islandScore > 0.28) {
           const biome = biomeNoise(x / (mapSize - 1), z / (mapSize - 1));
           const roll = rng();
-          if (biome > 0.72 || (biome > 0.62 && roll > 0.65)) {
+          if (biome > 0.74 || (biome > 0.64 && roll > 0.68)) {
             terrain = 'mountain';
-          } else if (biome > 0.42 && roll > 0.32) {
+          } else if (biome > 0.42 && roll > 0.34) {
             terrain = 'forest';
           } else {
             terrain = 'plains';
@@ -83,51 +134,31 @@ export function createInitialGame(seed: number, mapSize = MAP_SIZE): GameState {
     }
   }
 
-  // Pick a starting Capital near the island interior
-  const minSpawn = Math.max(2, Math.floor(mapSize * 0.25));
-  const maxSpawn = Math.min(mapSize - 3, Math.ceil(mapSize * 0.75));
-  const candidates: Tile[] = [];
-  for (let z = minSpawn; z <= maxSpawn; z++) {
-    for (let x = minSpawn; x <= maxSpawn; x++) {
-      const tile = tiles[tileKey(x, z)];
-      if (tile.terrain === 'plains' || tile.terrain === 'forest') {
-        candidates.push(tile);
-      }
-    }
-  }
+  // Spawn Player 1 (top-left interior) and Player 2 (bottom-right interior)
+  const p1Spawn = pickSpawnInBox(
+    tiles,
+    2,
+    Math.min(4, mapSize - 3),
+    2,
+    Math.min(4, mapSize - 3),
+    { x: 2, z: 2 },
+    rng,
+  );
+  const p2Spawn = pickSpawnInBox(
+    tiles,
+    Math.max(2, mapSize - 5),
+    mapSize - 3,
+    Math.max(2, mapSize - 5),
+    mapSize - 3,
+    { x: mapSize - 3, z: mapSize - 3 },
+    rng,
+  );
 
-  const spawnCoord =
-    candidates.length > 0
-      ? candidates[randomInt(rng, 0, candidates.length - 1)]
-      : { x: Math.floor(center), z: Math.floor(center) };
+  ensurePassableSpawn(tiles, p1Spawn, mapSize);
+  ensurePassableSpawn(tiles, p2Spawn, mapSize);
 
-  // Guarantee Capital stands on plains
-  tiles[tileKey(spawnCoord.x, spawnCoord.z)] = {
-    x: spawnCoord.x,
-    z: spawnCoord.z,
-    terrain: 'plains',
-  };
-
-  // Guarantee at least 3 passable neighbors around the Capital
-  const neighbors = getNeighbors8(spawnCoord.x, spawnCoord.z, mapSize);
-  let passableCount = neighbors.filter(
-    (n) => TERRAIN_PASSABLE[tiles[tileKey(n.x, n.z)].terrain],
-  ).length;
-
-  for (const n of neighbors) {
-    if (passableCount >= 3) break;
-    const isEdge = n.x === 0 || n.z === 0 || n.x === mapSize - 1 || n.z === mapSize - 1;
-    if (isEdge) continue;
-    const key = tileKey(n.x, n.z);
-    if (!TERRAIN_PASSABLE[tiles[key].terrain]) {
-      tiles[key] = { x: n.x, z: n.z, terrain: 'plains' };
-      passableCount++;
-    }
-  }
-
-  const playerId = 'p1';
-  const player: Player = {
-    id: playerId,
+  const p1: Player = {
+    id: 'p1',
     name: 'Player 1',
     color: PLAYER_COLORS[0],
     stars: STARTING_STARS,
@@ -135,22 +166,41 @@ export function createInitialGame(seed: number, mapSize = MAP_SIZE): GameState {
     exploredTiles: {},
   };
 
-  const capitalName = CAPITAL_NAMES[randomInt(rng, 0, CAPITAL_NAMES.length - 1)];
-  const capital: City = {
+  const p2: Player = {
+    id: 'p2',
+    name: 'Player 2',
+    color: PLAYER_COLORS[1],
+    stars: STARTING_STARS,
+    isAI: false,
+    exploredTiles: {},
+  };
+
+  const c1: City = {
     id: 'city-1',
-    ownerId: playerId,
-    name: capitalName,
+    ownerId: 'p1',
+    name: CITY_NAMES[0],
     level: 1,
     population: 0,
     isCapital: true,
-    x: spawnCoord.x,
-    z: spawnCoord.z,
+    x: p1Spawn.x,
+    z: p1Spawn.z,
+  };
+
+  const c2: City = {
+    id: 'city-2',
+    ownerId: 'p2',
+    name: CITY_NAMES[1],
+    level: 1,
+    population: 0,
+    isCapital: true,
+    x: p2Spawn.x,
+    z: p2Spawn.z,
   };
 
   const warriorStats = UNIT_STATS.warrior;
-  const startingWarrior: Unit = {
+  const u1: Unit = {
     id: 'unit-1',
-    ownerId: playerId,
+    ownerId: 'p1',
     type: 'warrior',
     hp: warriorStats.maxHp,
     maxHp: warriorStats.maxHp,
@@ -159,22 +209,114 @@ export function createInitialGame(seed: number, mapSize = MAP_SIZE): GameState {
     movement: warriorStats.movement,
     hasMoved: false,
     hasAttacked: false,
-    x: spawnCoord.x,
-    z: spawnCoord.z,
+    x: p1Spawn.x,
+    z: p1Spawn.z,
   };
 
-  const baseState: GameState = {
+  const u2: Unit = {
+    id: 'unit-2',
+    ownerId: 'p2',
+    type: 'warrior',
+    hp: warriorStats.maxHp,
+    maxHp: warriorStats.maxHp,
+    attack: warriorStats.attack,
+    defense: warriorStats.defense,
+    movement: warriorStats.movement,
+    hasMoved: false,
+    hasAttacked: false,
+    x: p2Spawn.x,
+    z: p2Spawn.z,
+  };
+
+  // Place 3 neutral villages spaced away from Capitals and each other
+  const placedSites: Coord[] = [p1Spawn, p2Spawn];
+  const villageCandidates: Coord[] = [];
+  for (let z = 2; z <= mapSize - 3; z++) {
+    for (let x = 2; x <= mapSize - 3; x++) {
+      const tile = tiles[tileKey(x, z)];
+      if (tile.terrain !== 'water') {
+        villageCandidates.push({ x, z });
+      }
+    }
+  }
+  // Fisher-Yates shuffle with seeded rng
+  for (let i = villageCandidates.length - 1; i > 0; i--) {
+    const j = randomInt(rng, 0, i);
+    const tmp = villageCandidates[i];
+    villageCandidates[i] = villageCandidates[j];
+    villageCandidates[j] = tmp;
+  }
+
+  let villagesPlaced = 0;
+  for (const minSpacing of [3, 2]) {
+    for (const candidate of villageCandidates) {
+      if (villagesPlaced >= 3) break;
+      const farEnough = placedSites.every(
+        (site) => chebyshevDistance(site, candidate) >= minSpacing,
+      );
+      if (!farEnough) continue;
+
+      const key = tileKey(candidate.x, candidate.z);
+      tiles[key] = {
+        x: candidate.x,
+        z: candidate.z,
+        terrain: 'plains',
+        hasVillage: true,
+      };
+      placedSites.push(candidate);
+      villagesPlaced++;
+    }
+  }
+
+  // Scatter harvestable resources on non-city, non-village land tiles
+  const reservedKeys = new Set(placedSites.map((c) => tileKey(c.x, c.z)));
+  for (const tile of Object.values(tiles)) {
+    const key = tileKey(tile.x, tile.z);
+    if (reservedKeys.has(key)) continue;
+    if (tile.terrain === 'plains' && rng() < 0.25) {
+      tiles[key] = { ...tile, resource: 'fruit' };
+    } else if (tile.terrain === 'forest' && rng() < 0.3) {
+      tiles[key] = { ...tile, resource: 'game' };
+    }
+  }
+
+  // Guarantee at least 2 harvestable resources inside each Capital's 3x3 territory
+  for (const spawn of [p1Spawn, p2Spawn]) {
+    const radiusTiles = getTilesInRadius(spawn.x, spawn.z, 1, mapSize);
+    let count = radiusTiles.filter((c) => Boolean(tiles[tileKey(c.x, c.z)].resource)).length;
+    for (const c of radiusTiles) {
+      if (count >= 2) break;
+      const key = tileKey(c.x, c.z);
+      if (reservedKeys.has(key)) continue;
+      const tile = tiles[key];
+      if (tile.resource) continue;
+      if (tile.terrain === 'plains') {
+        tiles[key] = { ...tile, resource: 'fruit' };
+        count++;
+      } else if (tile.terrain === 'forest') {
+        tiles[key] = { ...tile, resource: 'game' };
+        count++;
+      }
+    }
+  }
+
+  let state: GameState = {
     seed: normalizedSeed,
     mapSize,
     turn: 1,
-    activePlayerId: playerId,
-    playerOrder: [playerId],
-    nextEntityId: 2,
-    players: { [playerId]: player },
+    activePlayerId: 'p1',
+    playerOrder: ['p1', 'p2'],
+    nextEntityId: 3,
+    players: { p1, p2 },
     tiles,
-    units: { [startingWarrior.id]: startingWarrior },
-    cities: { [capital.id]: capital },
+    units: { [u1.id]: u1, [u2.id]: u2 },
+    cities: { [c1.id]: c1, [c2.id]: c2 },
   };
 
-  return revealTilesAround(baseState, playerId, spawnCoord.x, spawnCoord.z, VISION_RADIUS);
+  state = claimTerritory(state, c1.id);
+  state = claimTerritory(state, c2.id);
+  state = revealTilesAround(state, 'p1', p1Spawn.x, p1Spawn.z, VISION_RADIUS);
+  state = revealTilesAround(state, 'p2', p2Spawn.x, p2Spawn.z, VISION_RADIUS);
+
+  return state;
 }

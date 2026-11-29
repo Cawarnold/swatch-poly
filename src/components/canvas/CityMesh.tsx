@@ -1,10 +1,11 @@
-import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { City } from '../../types/game';
+import { SpriteBadge } from './SpriteBadge';
 
 interface CityMeshProps {
   city: City;
   color: string;
+  nextLevelPop: number;
   boardCenter: number;
   isSelected: boolean;
   onClick: (x: number, z: number) => void;
@@ -13,12 +14,14 @@ interface CityMeshProps {
 export function CityMesh({
   city,
   color,
+  nextLevelPop,
   boardCenter,
   isSelected,
   onClick,
 }: CityMeshProps) {
   const worldX = city.x - boardCenter;
   const worldZ = city.z - boardCenter;
+  const keepHeight = 0.28 + Math.min(city.level - 1, 3) * 0.1;
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
@@ -34,12 +37,16 @@ export function CityMesh({
         <meshStandardMaterial color="#d6d3d1" flatShading roughness={0.9} />
       </mesh>
 
-      {/* Main keep */}
-      <mesh position={[-0.14, 0.2, -0.14]} castShadow receiveShadow>
-        <boxGeometry args={[0.28, 0.3, 0.28]} />
+      {/* Main keep (grows taller as city levels up) */}
+      <mesh position={[-0.14, 0.06 + keepHeight / 2, -0.14]} castShadow receiveShadow>
+        <boxGeometry args={[0.28, keepHeight, 0.28]} />
         <meshStandardMaterial color="#f5f5f4" flatShading roughness={0.85} />
       </mesh>
-      <mesh position={[-0.14, 0.42, -0.14]} rotation={[0, Math.PI / 4, 0]} castShadow>
+      <mesh
+        position={[-0.14, 0.06 + keepHeight + 0.09, -0.14]}
+        rotation={[0, Math.PI / 4, 0]}
+        castShadow
+      >
         <coneGeometry args={[0.24, 0.2, 4]} />
         <meshStandardMaterial color={color} flatShading roughness={0.7} />
       </mesh>
@@ -64,9 +71,23 @@ export function CityMesh({
         <meshStandardMaterial color={color} flatShading roughness={0.7} />
       </mesh>
 
+      {/* Extra watchtower unlocked at Level 2+ */}
+      {city.level >= 2 && (
+        <group position={[0.2, 0.06, 0.18]}>
+          <mesh position={[0, 0.16, 0]} castShadow>
+            <boxGeometry args={[0.16, 0.32, 0.16]} />
+            <meshStandardMaterial color="#f5f5f4" flatShading roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.38, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+            <coneGeometry args={[0.15, 0.14, 4]} />
+            <meshStandardMaterial color={color} flatShading roughness={0.7} />
+          </mesh>
+        </group>
+      )}
+
       {/* Capital banner */}
       {city.isCapital && (
-        <group position={[0.2, 0.06, 0.2]}>
+        <group position={[0.04, 0.06, 0.24]}>
           <mesh position={[0, 0.24, 0]} castShadow>
             <cylinderGeometry args={[0.018, 0.018, 0.48, 6]} />
             <meshStandardMaterial color="#fbbf24" metalness={0.3} roughness={0.5} />
@@ -86,17 +107,13 @@ export function CityMesh({
         </mesh>
       )}
 
-      {/* City label badge (positioned in front of the city so it never overlaps a unit's HP badge) */}
-      <Html position={[0, 0.12, 0.48]} center distanceFactor={14} zIndexRange={[10, 0]}>
-        <div className="pointer-events-none flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-900/80 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white shadow-md whitespace-nowrap backdrop-blur-xs">
-          <span
-            className="inline-block h-2 w-2 rounded-full"
-            style={{ backgroundColor: color }}
-          />
-          <span>{city.name}</span>
-          <span className="text-amber-300">Lv.{city.level}</span>
-        </div>
-      </Html>
+      {/* City label badge (pure WebGL sprite — zero React DOM portal unmount races) */}
+      <SpriteBadge
+        position={[0, 0.22, 0.46]}
+        text={city.name}
+        subText={`Lv.${city.level} (${city.population}/${nextLevelPop})`}
+        dotColor={color}
+      />
     </group>
   );
 }

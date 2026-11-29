@@ -1,4 +1,5 @@
 export type TerrainType = 'water' | 'plains' | 'forest' | 'mountain';
+export type ResourceType = 'fruit' | 'game';
 export type UnitType = 'warrior';
 export type TileKey = string; // Always produced by tileKey(x, z) -> `${x},${z}`
 
@@ -11,6 +12,9 @@ export interface Tile {
   x: number;
   z: number;
   terrain: TerrainType;
+  resource?: ResourceType;
+  hasVillage?: boolean;
+  territoryCityId?: string;
 }
 
 export interface Player {

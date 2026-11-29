@@ -11,13 +11,16 @@ export function TopBar() {
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between p-4">
-      <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-white/15 bg-slate-900/80 px-4 py-2.5 text-white shadow-xl backdrop-blur-md">
-        <div className="flex items-center gap-2 pr-2 border-r border-white/15">
-          <span
-            className="inline-block h-3 w-3 rounded-sm shadow-sm"
-            style={{ backgroundColor: player.color }}
-          />
+      <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-white/15 bg-slate-900/85 px-4 py-2.5 text-white shadow-xl backdrop-blur-md">
+        <div className="flex items-center gap-2 pr-3 border-r border-white/15">
           <span className="text-sm font-bold tracking-wide">SwatchPoly</span>
+          <span
+            className="rounded-full px-2 py-0.5 text-[11px] font-bold text-white shadow-sm"
+            style={{ backgroundColor: player.color }}
+            data-testid="active-player"
+          >
+            {player.name}
+          </span>
         </div>
 
         <div className="flex items-center gap-4 text-sm">
@@ -48,7 +51,7 @@ export function TopBar() {
       <button
         type="button"
         onClick={() => newGame()}
-        className="pointer-events-auto cursor-pointer rounded-xl border border-white/15 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 shadow-lg backdrop-blur-md transition hover:border-white/30 hover:bg-slate-800/90 hover:text-white active:scale-95"
+        className="pointer-events-auto cursor-pointer rounded-xl border border-white/15 bg-slate-900/85 px-3.5 py-2 text-xs font-semibold text-slate-200 shadow-lg backdrop-blur-md transition hover:border-white/30 hover:bg-slate-800/90 hover:text-white active:scale-95"
       >
         New Map
       </button>

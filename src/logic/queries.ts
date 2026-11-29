@@ -14,6 +14,16 @@ export function getCityAt(state: GameState, x: number, z: number): City | undefi
   return Object.values(state.cities).find((c) => c.x === x && c.z === z);
 }
 
+export function getTerritoryOwnerId(
+  state: GameState,
+  x: number,
+  z: number,
+): string | undefined {
+  const tile = getTile(state, x, z);
+  if (!tile?.territoryCityId) return undefined;
+  return state.cities[tile.territoryCityId]?.ownerId;
+}
+
 export function isTileExplored(
   state: GameState,
   playerId: string,

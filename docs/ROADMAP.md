@@ -16,11 +16,11 @@
 - [x] Build 2D HUD (`src/components/ui/`: TopBar, ActionBar, End Turn)
 - [x] Verify build, unit tests, and interactive browser playtest
 
-## Milestone 2: Combat, Territory & Cities *(via feature branches + PRs)*
-- [ ] Second faction (hotseat / passive opponent) to test multi-player state
-- [ ] Attack resolution, counterattack math, HP bars, unit death
-- [ ] Neutral villages & city capture
-- [ ] City 3×3 borders, harvestable resources, population & city leveling
+## Milestone 2: Combat, Territory & Cities *(Complete)*
+- [x] Second faction (2-player hotseat) to test multi-player state
+- [x] Attack resolution, counterattack math, HP badges, unit death & melee advance
+- [x] Neutral villages & city capture
+- [x] City 3×3 borders, harvestable resources, population & city leveling
 
 ## Milestone 3: AI Opponent & Match Loop *(via feature branches + PRs)*
 - [ ] Headless AI agent running purely against `src/logic/`

@@ -16,3 +16,4 @@ Keep this file concise (< 50 lines). Put detailed designs, schemas, and feature 
 | [`docs/GDD.md`](../../docs/GDD.md) | Designing mechanics, terrain, combat, tech tree, or swatch aesthetics |
 | [`docs/ROADMAP.md`](../../docs/ROADMAP.md) | Checking current milestone, priorities, or upcoming work |
 | [`docs/plans/m1-mvp.md`](../../docs/plans/m1-mvp.md) | Scaffolding or implementing Milestone 1 (Playable MVP) |
+| [`docs/plans/m2-combat-cities.md`](../../docs/plans/m2-combat-cities.md) | Implementing Milestone 2 (Combat, Villages, Territory & Leveling) |
