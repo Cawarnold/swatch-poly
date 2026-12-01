@@ -32,6 +32,8 @@ import { getValidMoveTiles, moveUnit } from '../logic/movement';
 import {
   getCityAt,
   getCityIncome,
+  getCityUnitCapacity,
+  getCityUnitCount,
   getPlayerIncome,
   getTile,
   getUnitAt,
@@ -56,6 +58,8 @@ export interface UIState {
   viewingPlayerIncome: number;
   selectedCityIncome: number;
   selectedCityNextLevelPop: number;
+  selectedCityUnitCount: number;
+  selectedCityUnitCapacity: number;
   trainChecks: Record<UnitType, TrainCheckResult>;
   techChecks: Record<TechId, TechCheckResult>;
   canCapture: CaptureCheckResult;
@@ -137,6 +141,12 @@ function computeUIState(
   const selectedCityNextLevelPop = selectedCity
     ? getPopulationForNextLevel(selectedCity.level)
     : 0;
+  const selectedCityUnitCount = selectedCity
+    ? getCityUnitCount(game, selectedCity.id)
+    : 0;
+  const selectedCityUnitCapacity = selectedCity
+    ? getCityUnitCapacity(selectedCity)
+    : 0;
 
   const trainChecks = {} as Record<UnitType, TrainCheckResult>;
   for (const unitType of UNIT_TYPES) {
@@ -178,6 +188,8 @@ function computeUIState(
     viewingPlayerIncome,
     selectedCityIncome,
     selectedCityNextLevelPop,
+    selectedCityUnitCount,
+    selectedCityUnitCapacity,
     trainChecks,
     techChecks,
     canCapture,

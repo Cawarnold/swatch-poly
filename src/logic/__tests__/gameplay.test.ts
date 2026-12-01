@@ -4,7 +4,14 @@ import { chebyshevDistance, getNeighbors8, tileKey } from '../coords';
 import { canTrainUnit, endTurn, trainUnit } from '../economy';
 import { createInitialGame } from '../mapGen';
 import { getValidMoveTiles, moveUnit } from '../movement';
-import { getCityAt, getPlayerIncome, getUnitAt, isTileExplored } from '../queries';
+import {
+  getCityAt,
+  getCityUnitCapacity,
+  getCityUnitCount,
+  getPlayerIncome,
+  getUnitAt,
+  isTileExplored,
+} from '../queries';
 import { revealTilesAround } from '../visibility';
 
 describe('mapGen & visibility', () => {
@@ -52,10 +59,34 @@ describe('mapGen & visibility', () => {
     const villages = Object.values(game.tiles).filter((t) => t.hasVillage);
     expect(villages.length).toBeGreaterThanOrEqual(2);
 
+    // Every village + its 8 surrounding tiles must have ZERO overlap with any Capital or other village 3x3
+    const allSites = [c1, c2, ...villages];
+    for (let i = 0; i < allSites.length; i++) {
+      for (let j = i + 1; j < allSites.length; j++) {
+        expect(chebyshevDistance(allSites[i], allSites[j])).toBeGreaterThanOrEqual(3);
+      }
+    }
+
     const p1Resources = Object.values(game.tiles).filter(
       (t) => t.territoryCityId === 'city-1' && Boolean(t.resource),
     );
     expect(p1Resources.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('never overlaps village and capital 3x3 territories across 25 different seeds', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const game = createInitialGame(seed);
+      const sites = [
+        ...Object.values(game.cities),
+        ...Object.values(game.tiles).filter((t) => t.hasVillage),
+      ];
+      expect(sites.length).toBeGreaterThanOrEqual(4);
+      for (let i = 0; i < sites.length; i++) {
+        for (let j = i + 1; j < sites.length; j++) {
+          expect(chebyshevDistance(sites[i], sites[j])).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
   });
 
   it('reveals new tiles without mutating the previous state', () => {
@@ -134,5 +165,50 @@ describe('economy & 2-player hotseat turns', () => {
         expect(unit.hasAttacked).toBe(false);
       }
     }
+  });
+
+  it('enforces Polytopia per-city unit capacity (level + 1) and frees slots on level-up or unit death', () => {
+    const game = createInitialGame(314);
+    const city = game.cities['city-1'];
+    const warrior = game.units['unit-1'];
+
+    // Level 1 Capital starts with 1/2 units
+    expect(getCityUnitCapacity(city)).toBe(2);
+    expect(getCityUnitCount(game, city.id)).toBe(1);
+
+    // Move starting warrior off city and train a 2nd warrior (now 2/2)
+    const [tx1, tz1] = getValidMoveTiles(game, warrior.id)[0].split(',').map(Number);
+    const afterMove1 = moveUnit(game, warrior.id, tx1, tz1);
+    const afterTrain2 = trainUnit(afterMove1, city.id, 'warrior');
+    expect(getCityUnitCount(afterTrain2, city.id)).toBe(2);
+
+    // Advance a full round so the 2nd warrior can step off the city
+    const turn2 = endTurn(endTurn(afterTrain2));
+    const unit2 = getUnitAt(turn2, city.x, city.z)!;
+    const [tx2, tz2] = getValidMoveTiles(turn2, unit2.id)[0].split(',').map(Number);
+    const vacated = moveUnit(turn2, unit2.id, tx2, tz2);
+
+    // City is empty and player has enough stars, but unit cap (2/2) blocks training a 3rd unit
+    const capCheck = canTrainUnit(vacated, city.id, 'warrior');
+    expect(capCheck.ok).toBe(false);
+    expect(capCheck.reason).toContain('2/2');
+
+    // Leveling city up to Lv.2 increases capacity to 3 and immediately allows a 3rd unit
+    const leveledUp = {
+      ...vacated,
+      cities: {
+        ...vacated.cities,
+        [city.id]: { ...vacated.cities[city.id], level: 2 },
+      },
+    };
+    expect(getCityUnitCapacity(leveledUp.cities[city.id])).toBe(3);
+    expect(canTrainUnit(leveledUp, city.id, 'warrior').ok).toBe(true);
+
+    // Removing one unit belonging to city-1 frees a slot even at Lv.1
+    const unitsWithoutUnit2 = { ...vacated.units };
+    delete unitsWithoutUnit2[unit2.id];
+    const afterLoss = { ...vacated, units: unitsWithoutUnit2 };
+    expect(getCityUnitCount(afterLoss, city.id)).toBe(1);
+    expect(canTrainUnit(afterLoss, city.id, 'warrior').ok).toBe(true);
   });
 });

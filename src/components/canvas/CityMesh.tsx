@@ -6,6 +6,8 @@ interface CityMeshProps {
   city: City;
   color: string;
   nextLevelPop: number;
+  unitCount: number;
+  unitCapacity: number;
   boardCenter: number;
   isSelected: boolean;
   onClick: (x: number, z: number) => void;
@@ -15,6 +17,8 @@ export function CityMesh({
   city,
   color,
   nextLevelPop,
+  unitCount,
+  unitCapacity,
   boardCenter,
   isSelected,
   onClick,
@@ -107,12 +111,13 @@ export function CityMesh({
         </mesh>
       )}
 
-      {/* City label badge (pure WebGL sprite — zero React DOM portal unmount races) */}
+      {/* City label badge with Polytopia-style unit capacity dots */}
       <SpriteBadge
-        position={[0, 0.22, 0.46]}
+        position={[0, 0.22, 0.48]}
         text={city.name}
         subText={`Lv.${city.level} (${city.population}/${nextLevelPop})`}
         dotColor={color}
+        unitSlots={{ used: unitCount, capacity: unitCapacity }}
       />
     </group>
   );

@@ -32,6 +32,7 @@ export interface Player {
 export interface Unit {
   id: string;
   ownerId: string;
+  homeCityId: string;
   type: UnitType;
   hp: number;
   maxHp: number;

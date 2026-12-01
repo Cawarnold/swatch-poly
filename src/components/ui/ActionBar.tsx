@@ -11,6 +11,9 @@ export function ActionBar() {
 
   const selectedCity = ui.selectedCityId ? game.cities[ui.selectedCityId] : undefined;
   const selectedUnit = ui.selectedUnitId ? game.units[ui.selectedUnitId] : undefined;
+  const selectedUnitHomeCity = selectedUnit
+    ? game.cities[selectedUnit.homeCityId]
+    : undefined;
   const selectedTile = ui.selectedTileKey ? game.tiles[ui.selectedTileKey] : undefined;
   const viewingPlayer = game.players[ui.viewingPlayerId];
 
@@ -29,11 +32,13 @@ export function ActionBar() {
     );
   }
 
-  // Shared reason if city tile is occupied
-  const occupiedReason = selectedCity
-    ? ui.trainChecks.warrior.reason === 'Move the unit off this city first'
+  // Shared city-wide blocker reason (unit cap or occupied city tile)
+  const cityBlockReason = selectedCity
+    ? ui.selectedCityUnitCount >= ui.selectedCityUnitCapacity
       ? ui.trainChecks.warrior.reason
-      : undefined
+      : ui.trainChecks.warrior.reason === 'Move the unit off this city first'
+        ? ui.trainChecks.warrior.reason
+        : undefined
     : undefined;
 
   return (
@@ -52,7 +57,17 @@ export function ActionBar() {
               </div>
               <div className="mt-0.5 text-xs text-slate-300">
                 Lv.{selectedCity.level} · Pop {selectedCity.population}/
-                {ui.selectedCityNextLevelPop} · +{ui.selectedCityIncome} ★/turn
+                {ui.selectedCityNextLevelPop} ·{' '}
+                <span
+                  className={
+                    ui.selectedCityUnitCount >= ui.selectedCityUnitCapacity
+                      ? 'font-semibold text-amber-300'
+                      : 'text-sky-200'
+                  }
+                >
+                  Units {ui.selectedCityUnitCount}/{ui.selectedCityUnitCapacity}
+                </span>{' '}
+                · +{ui.selectedCityIncome} ★/turn
               </div>
             </div>
 
@@ -79,8 +94,8 @@ export function ActionBar() {
                   );
                 })}
               </div>
-              {occupiedReason && (
-                <span className="text-[11px] text-amber-300/90">{occupiedReason}</span>
+              {cityBlockReason && (
+                <span className="text-[11px] text-amber-300/90">{cityBlockReason}</span>
               )}
             </div>
           </>
@@ -91,6 +106,11 @@ export function ActionBar() {
             <div className="pr-4 border-r border-white/15">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold">{UNIT_STATS[selectedUnit.type].label}</span>
+                {selectedUnitHomeCity && (
+                  <span className="text-[11px] text-slate-400">
+                    ({selectedUnitHomeCity.name})
+                  </span>
+                )}
                 <span
                   className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                     !selectedUnit.hasMoved

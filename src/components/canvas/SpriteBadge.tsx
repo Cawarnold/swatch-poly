@@ -12,6 +12,7 @@ interface SpriteBadgeProps {
   subTextColor?: string;
   scale?: number;
   compact?: boolean;
+  unitSlots?: { used: number; capacity: number };
 }
 
 const NOOP_RAYCAST = () => {};
@@ -27,10 +28,15 @@ export function SpriteBadge({
   subTextColor = '#fcd34d',
   scale = 1,
   compact = false,
+  unitSlots,
 }: SpriteBadgeProps) {
-  const { texture, aspect } = useMemo(() => {
+  const usedSlots = unitSlots?.used;
+  const totalSlots = unitSlots?.capacity;
+
+  const { texture, aspect, hasSlotRow } = useMemo(() => {
     const canvas = document.createElement('canvas');
-    const height = 96;
+    const showSlots = typeof totalSlots === 'number' && totalSlots > 0;
+    const height = showSlots ? 124 : 96;
     const ctx = canvas.getContext('2d')!;
 
     const fontMain = compact
@@ -49,12 +55,16 @@ export function SpriteBadge({
     const padX = compact ? 26 : 30;
     const dotSpace = dotColor ? 34 : 0;
     const contentWidth = dotSpace + textWidth + subWidth;
-    const width = Math.max(compact ? 92 : 160, Math.ceil(contentWidth + padX * 2));
+    const slotsWidth = showSlots ? totalSlots * 26 + 20 : 0;
+    const width = Math.max(
+      compact ? 92 : 160,
+      Math.ceil(Math.max(contentWidth, slotsWidth) + padX * 2),
+    );
 
     canvas.width = width;
     canvas.height = height;
 
-    const r = compact ? 22 : height / 2 - 6;
+    const r = compact ? 22 : showSlots ? 30 : height / 2 - 6;
     ctx.clearRect(0, 0, width, height);
 
     // Pill background
@@ -69,11 +79,11 @@ export function SpriteBadge({
     ctx.stroke();
 
     let cursorX = (width - contentWidth) / 2;
-    const centerY = height / 2 + 2;
+    const textRowY = showSlots ? 46 : height / 2 + 2;
 
     if (dotColor) {
       ctx.beginPath();
-      ctx.arc(cursorX + 10, height / 2, 10, 0, Math.PI * 2);
+      ctx.arc(cursorX + 10, textRowY - 2, 10, 0, Math.PI * 2);
       ctx.fillStyle = dotColor;
       ctx.fill();
       cursorX += dotSpace;
@@ -83,13 +93,34 @@ export function SpriteBadge({
     ctx.textAlign = 'left';
     ctx.font = fontMain;
     ctx.fillStyle = textColor;
-    ctx.fillText(text, cursorX, centerY);
+    ctx.fillText(text, cursorX, textRowY);
     cursorX += textWidth;
 
     if (subText) {
       ctx.font = fontSub;
       ctx.fillStyle = subTextColor;
-      ctx.fillText(subText, cursorX + 16, centerY);
+      ctx.fillText(subText, cursorX + 16, textRowY);
+    }
+
+    // Polytopia-style unit capacity dots row (filled = active unit, hollow = free slot)
+    if (showSlots) {
+      const filled = Math.min(usedSlots ?? 0, totalSlots);
+      const spacing = 24;
+      const startX = width / 2 - ((totalSlots - 1) * spacing) / 2;
+      const dotY = 92;
+
+      for (let i = 0; i < totalSlots; i++) {
+        ctx.beginPath();
+        ctx.arc(startX + i * spacing, dotY, 7, 0, Math.PI * 2);
+        if (i < filled) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fill();
+        } else {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(203, 213, 225, 0.7)';
+          ctx.stroke();
+        }
+      }
     }
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -98,8 +129,19 @@ export function SpriteBadge({
     tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
 
-    return { texture: tex, aspect: width / height };
-  }, [text, subText, dotColor, bgColor, borderColor, textColor, subTextColor, compact]);
+    return { texture: tex, aspect: width / height, hasSlotRow: showSlots };
+  }, [
+    text,
+    subText,
+    dotColor,
+    bgColor,
+    borderColor,
+    textColor,
+    subTextColor,
+    compact,
+    usedSlots,
+    totalSlots,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -107,7 +149,7 @@ export function SpriteBadge({
     };
   }, [texture]);
 
-  const spriteHeight = (compact ? 0.34 : 0.38) * scale;
+  const spriteHeight = (compact ? 0.34 : hasSlotRow ? 0.48 : 0.38) * scale;
   const spriteWidth = spriteHeight * aspect;
 
   return (

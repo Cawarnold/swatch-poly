@@ -39,6 +39,18 @@ export function getCityIncome(city: City): number {
   return city.level + (city.isCapital ? CAPITAL_BONUS_STARS : 0);
 }
 
+export function getCityUnitCapacity(city: City): number {
+  return city.level + 1;
+}
+
+export function getCityUnitCount(state: GameState, cityId: string): number {
+  const city = state.cities[cityId];
+  if (!city) return 0;
+  return Object.values(state.units).filter(
+    (u) => u.homeCityId === cityId && u.ownerId === city.ownerId,
+  ).length;
+}
+
 export function getPlayerIncome(state: GameState, playerId: string): number {
   return Object.values(state.cities)
     .filter((city) => city.ownerId === playerId)

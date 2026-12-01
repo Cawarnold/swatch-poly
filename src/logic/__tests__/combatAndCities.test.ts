@@ -9,10 +9,16 @@ import {
 } from '../cities';
 import { attackUnit, getValidAttackTargets, previewCombat } from '../combat';
 import { tileKey } from '../coords';
-import { endTurn } from '../economy';
+import { endTurn, canTrainUnit, trainUnit } from '../economy';
 import { createInitialGame } from '../mapGen';
 import { moveUnit } from '../movement';
-import { getCityAt, getPlayerIncome, getUnitAt, isTileExplored } from '../queries';
+import {
+  getCityAt,
+  getCityUnitCount,
+  getPlayerIncome,
+  getUnitAt,
+  isTileExplored,
+} from '../queries';
 
 function createCombatArena(): GameState {
   const base = createInitialGame(100);
@@ -130,6 +136,73 @@ describe('combat', () => {
     const attacked = attackUnit(moved, 'unit-1', 5, 4);
     expect(attacked.units['unit-2'].hp).toBe(5);
     expect(attacked.units['unit-1'].hasAttacked).toBe(true);
+  });
+
+  it('frees the exact home town unit slot when a unit is killed in combat', () => {
+    const arena = createCombatArena();
+    // Give p2 a second town (city-3) and 2 units belonging to city-2 + 1 unit belonging to city-3
+    const setup: GameState = {
+      ...arena,
+      nextEntityId: 5,
+      cities: {
+        ...arena.cities,
+        'city-3': {
+          id: 'city-3',
+          ownerId: 'p2',
+          name: 'Valen',
+          level: 1,
+          population: 0,
+          isCapital: false,
+          x: 8,
+          z: 2,
+        },
+      },
+      players: {
+        ...arena.players,
+        p2: { ...arena.players.p2, stars: 10 },
+      },
+      units: {
+        'unit-1': { ...arena.units['unit-1'], x: 4, z: 4, hp: 10 },
+        'unit-2': {
+          ...arena.units['unit-2'],
+          homeCityId: 'city-2',
+          x: 5,
+          z: 4,
+          hp: 3, // will die when attacked by unit-1
+        },
+        'unit-3': {
+          ...arena.units['unit-2'],
+          id: 'unit-3',
+          homeCityId: 'city-2',
+          x: 6,
+          z: 6,
+          hp: 10,
+        },
+        'unit-4': {
+          ...arena.units['unit-2'],
+          id: 'unit-4',
+          homeCityId: 'city-3',
+          x: 8,
+          z: 3,
+          hp: 10,
+        },
+      },
+    };
+
+    expect(getCityUnitCount(setup, 'city-2')).toBe(2);
+    expect(getCityUnitCount(setup, 'city-3')).toBe(1);
+
+    // P1 kills unit-2 (which belonged to city-2)
+    const afterKill = attackUnit(setup, 'unit-1', 5, 4);
+    expect(afterKill.units['unit-2']).toBeUndefined();
+    expect(getCityUnitCount(afterKill, 'city-2')).toBe(1); // freed 1 slot on city-2!
+    expect(getCityUnitCount(afterKill, 'city-3')).toBe(1); // city-3 untouched
+
+    // On P2's turn, city-2 can now train a replacement warrior
+    const p2Turn = endTurn(afterKill);
+    expect(canTrainUnit(p2Turn, 'city-2', 'warrior').ok).toBe(true);
+    const replaced = trainUnit(p2Turn, 'city-2', 'warrior');
+    expect(getCityUnitCount(replaced, 'city-2')).toBe(2);
   });
 });
 

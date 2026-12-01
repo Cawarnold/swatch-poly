@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { getPopulationForNextLevel } from '../../logic/cities';
 import { tileKey } from '../../logic/coords';
+import { getCityUnitCapacity, getCityUnitCount } from '../../logic/queries';
 import { useGameStore } from '../../store/useGameStore';
 import { CityMesh } from './CityMesh';
 import { TileMesh, type BorderEdges } from './TileMesh';
@@ -90,6 +91,8 @@ export function Board() {
             city={city}
             color={owner?.color ?? '#2563eb'}
             nextLevelPop={getPopulationForNextLevel(city.level)}
+            unitCount={getCityUnitCount(game, city.id)}
+            unitCapacity={getCityUnitCapacity(city)}
             boardCenter={boardCenter}
             isSelected={ui.selectedCityId === city.id}
             onClick={clickTile}

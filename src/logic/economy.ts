@@ -1,6 +1,11 @@
 import { TECH_TREE, UNIT_STATS } from '../config/constants';
 import type { GameState, Unit, UnitType } from '../types/game';
-import { getPlayerIncome, getUnitAt } from './queries';
+import {
+  getCityUnitCapacity,
+  getCityUnitCount,
+  getPlayerIncome,
+  getUnitAt,
+} from './queries';
 import { hasTech } from './tech';
 
 export interface TrainCheckResult {
@@ -31,6 +36,15 @@ export function canTrainUnit(
     };
   }
 
+  const usedSlots = getCityUnitCount(state, city.id);
+  const capacity = getCityUnitCapacity(city);
+  if (usedSlots >= capacity) {
+    return {
+      ok: false,
+      reason: `City unit cap reached (${usedSlots}/${capacity}) — level up city`,
+    };
+  }
+
   if (player.stars < stats.cost) {
     return { ok: false, reason: `Need ${stats.cost} Stars` };
   }
@@ -58,6 +72,7 @@ export function trainUnit(
   const newUnit: Unit = {
     id: newUnitId,
     ownerId: city.ownerId,
+    homeCityId: city.id,
     type: unitType,
     hp: stats.maxHp,
     maxHp: stats.maxHp,

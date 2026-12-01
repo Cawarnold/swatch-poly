@@ -50,8 +50,12 @@ export function deserializeGameState(json: string): DeserializeResult {
 
     const normalizedUnits = { ...candidate.units };
     for (const [id, unit] of Object.entries(normalizedUnits)) {
+      const fallbackCity = Object.values(candidate.cities).find(
+        (c) => c.ownerId === unit.ownerId,
+      );
       normalizedUnits[id] = {
         ...unit,
+        homeCityId: unit.homeCityId ?? fallbackCity?.id ?? 'city-1',
         range: unit.range ?? UNIT_STATS[unit.type]?.range ?? 1,
       };
     }

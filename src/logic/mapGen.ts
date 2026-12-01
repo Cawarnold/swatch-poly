@@ -148,20 +148,21 @@ export function createInitialGame(
   }
 
   // Spawn Player 1 (top-left interior) and Player 2 (bottom-right interior)
+  // Keeping spawns near opposite corners leaves clean non-overlapping room for villages.
   const p1Spawn = pickSpawnInBox(
     tiles,
     2,
-    Math.min(4, mapSize - 3),
+    Math.min(3, mapSize - 3),
     2,
-    Math.min(4, mapSize - 3),
+    Math.min(3, mapSize - 3),
     { x: 2, z: 2 },
     rng,
   );
   const p2Spawn = pickSpawnInBox(
     tiles,
-    Math.max(2, mapSize - 5),
+    Math.max(2, mapSize - 4),
     mapSize - 3,
-    Math.max(2, mapSize - 5),
+    Math.max(2, mapSize - 4),
     mapSize - 3,
     { x: mapSize - 3, z: mapSize - 3 },
     rng,
@@ -216,6 +217,7 @@ export function createInitialGame(
   const u1: Unit = {
     id: 'unit-1',
     ownerId: 'p1',
+    homeCityId: c1.id,
     type: 'warrior',
     hp: warriorStats.maxHp,
     maxHp: warriorStats.maxHp,
@@ -232,6 +234,7 @@ export function createInitialGame(
   const u2: Unit = {
     id: 'unit-2',
     ownerId: 'p2',
+    homeCityId: c2.id,
     type: 'warrior',
     hp: warriorStats.maxHp,
     maxHp: warriorStats.maxHp,
@@ -245,31 +248,41 @@ export function createInitialGame(
     z: p2Spawn.z,
   };
 
-  // Place 3 neutral villages spaced away from Capitals and each other
+  // Place up to 3 neutral villages strictly spaced so their 3x3 territories (the village
+  // + its 8 surrounding tiles) NEVER overlap any Capital's or other village's 3x3 territory.
+  // Two 3x3 squares are disjoint iff their Chebyshev distance is >= 3.
+  const MIN_SITE_SPACING = 3;
   const placedSites: Coord[] = [p1Spawn, p2Spawn];
-  const villageCandidates: Coord[] = [];
+  const landCandidates: Coord[] = [];
+  const interiorCandidates: Coord[] = [];
   for (let z = 2; z <= mapSize - 3; z++) {
     for (let x = 2; x <= mapSize - 3; x++) {
       const tile = tiles[tileKey(x, z)];
       if (tile.terrain !== 'water') {
-        villageCandidates.push({ x, z });
+        landCandidates.push({ x, z });
+      } else {
+        interiorCandidates.push({ x, z });
       }
     }
   }
-  // Fisher-Yates shuffle with seeded rng
-  for (let i = villageCandidates.length - 1; i > 0; i--) {
-    const j = randomInt(rng, 0, i);
-    const tmp = villageCandidates[i];
-    villageCandidates[i] = villageCandidates[j];
-    villageCandidates[j] = tmp;
-  }
+
+  const shuffle = (arr: Coord[]) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = randomInt(rng, 0, i);
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+  };
+  shuffle(landCandidates);
+  shuffle(interiorCandidates);
 
   let villagesPlaced = 0;
-  for (const minSpacing of [3, 2]) {
-    for (const candidate of villageCandidates) {
-      if (villagesPlaced >= 3) break;
+  const tryPlaceFrom = (pool: Coord[], targetCount: number) => {
+    for (const candidate of pool) {
+      if (villagesPlaced >= targetCount) break;
       const farEnough = placedSites.every(
-        (site) => chebyshevDistance(site, candidate) >= minSpacing,
+        (site) => chebyshevDistance(site, candidate) >= MIN_SITE_SPACING,
       );
       if (!farEnough) continue;
 
@@ -283,6 +296,11 @@ export function createInitialGame(
       placedSites.push(candidate);
       villagesPlaced++;
     }
+  };
+
+  tryPlaceFrom(landCandidates, 3);
+  if (villagesPlaced < 2) {
+    tryPlaceFrom(interiorCandidates, 2);
   }
 
   // Scatter harvestable resources on non-city, non-village land tiles
