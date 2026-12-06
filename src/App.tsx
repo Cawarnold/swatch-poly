@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { GameCanvas } from './components/canvas/GameCanvas';
 import { ActionBar } from './components/ui/ActionBar';
+import { CityRewardModal } from './components/ui/CityRewardModal';
 import { EndTurnButton } from './components/ui/EndTurnButton';
 import { MatchOverlay } from './components/ui/MatchOverlay';
 import { NewGameModal } from './components/ui/NewGameModal';
@@ -43,6 +44,7 @@ export default function App() {
       <TopBar />
       <ActionBar />
       <EndTurnButton />
+      <CityRewardModal />
       <TechTreeModal />
       <MatchOverlay />
       <NewGameModal />

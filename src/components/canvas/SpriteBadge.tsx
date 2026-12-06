@@ -12,10 +12,32 @@ interface SpriteBadgeProps {
   subTextColor?: string;
   scale?: number;
   compact?: boolean;
+  shape?: 'pill' | 'shield';
   unitSlots?: { used: number; capacity: number };
 }
 
 const NOOP_RAYCAST = () => {};
+
+function drawShieldPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const cx = x + w / 2;
+  const shoulderY = y + h * 0.12;
+  const midY = y + h * 0.54;
+  ctx.beginPath();
+  ctx.moveTo(cx, y);
+  ctx.quadraticCurveTo(x + w * 0.78, y + h * 0.02, x + w, shoulderY);
+  ctx.lineTo(x + w, midY);
+  ctx.quadraticCurveTo(x + w * 0.95, y + h * 0.84, cx, y + h);
+  ctx.quadraticCurveTo(x + w * 0.05, y + h * 0.84, x, midY);
+  ctx.lineTo(x, shoulderY);
+  ctx.quadraticCurveTo(x + w * 0.22, y + h * 0.02, cx, y);
+  ctx.closePath();
+}
 
 export function SpriteBadge({
   position,
@@ -28,6 +50,7 @@ export function SpriteBadge({
   subTextColor = '#fcd34d',
   scale = 1,
   compact = false,
+  shape = 'pill',
   unitSlots,
 }: SpriteBadgeProps) {
   const usedSlots = unitSlots?.used;
@@ -35,9 +58,50 @@ export function SpriteBadge({
 
   const { texture, aspect, hasSlotRow } = useMemo(() => {
     const canvas = document.createElement('canvas');
-    const showSlots = typeof totalSlots === 'number' && totalSlots > 0;
-    const height = showSlots ? 124 : 96;
+    const isShield = shape === 'shield';
+    const showSlots = !isShield && typeof totalSlots === 'number' && totalSlots > 0;
+    const height = isShield ? 116 : showSlots ? 124 : 96;
     const ctx = canvas.getContext('2d')!;
+
+    if (isShield) {
+      const fontMain = '800 44px system-ui, -apple-system, sans-serif';
+      ctx.font = fontMain;
+      const textWidth = ctx.measureText(text).width;
+      const width = Math.max(104, Math.ceil(textWidth + 52));
+      canvas.width = width;
+      canvas.height = height;
+      ctx.clearRect(0, 0, width, height);
+
+      // Outer heraldic shield silhouette
+      drawShieldPath(ctx, 7, 6, width - 14, height - 12);
+      ctx.fillStyle = bgColor;
+      ctx.fill();
+
+      // Bold defensive shield rim
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = borderColor;
+      ctx.stroke();
+
+      // Subtle inner highlight rim for shield depth
+      drawShieldPath(ctx, 14, 13, width - 28, height - 26);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.stroke();
+
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.font = fontMain;
+      ctx.fillStyle = textColor;
+      ctx.fillText(text, width / 2, height * 0.46);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+
+      return { texture: tex, aspect: width / height, hasSlotRow: false };
+    }
 
     const fontMain = compact
       ? '700 46px system-ui, -apple-system, sans-serif'
@@ -139,6 +203,7 @@ export function SpriteBadge({
     textColor,
     subTextColor,
     compact,
+    shape,
     usedSlots,
     totalSlots,
   ]);
@@ -149,7 +214,8 @@ export function SpriteBadge({
     };
   }, [texture]);
 
-  const spriteHeight = (compact ? 0.34 : hasSlotRow ? 0.48 : 0.38) * scale;
+  const spriteHeight =
+    (shape === 'shield' ? 0.42 : compact ? 0.34 : hasSlotRow ? 0.48 : 0.38) * scale;
   const spriteWidth = spriteHeight * aspect;
 
   return (

@@ -1,7 +1,85 @@
-export type TerrainType = 'water' | 'plains' | 'forest' | 'mountain';
-export type ResourceType = 'fruit' | 'game';
-export type UnitType = 'warrior' | 'rider' | 'archer' | 'defender' | 'swordsman';
-export type TechId = 'climbing' | 'riding' | 'archery' | 'shields' | 'sailing' | 'smithery';
+export type TerrainType = 'water' | 'ocean' | 'plains' | 'forest' | 'mountain';
+export type ResourceType = 'fruit' | 'game' | 'ore' | 'crop' | 'fish' | 'starfish';
+export type ImprovementType =
+  | 'mine'
+  | 'farm'
+  | 'lumber_hut'
+  | 'sawmill'
+  | 'windmill'
+  | 'forge'
+  | 'market'
+  | 'port'
+  | 'temple';
+export type TileActionId =
+  | 'lumber_hut'
+  | 'clear_forest'
+  | 'burn_forest'
+  | 'grow_forest'
+  | 'road'
+  | 'port'
+  | 'sawmill'
+  | 'windmill'
+  | 'forge'
+  | 'market'
+  | 'temple'
+  | 'destroy';
+
+export type ShipType = 'raft' | 'rammer' | 'scout' | 'bomber' | 'juggernaut';
+export type UpgradeableShipType = 'rammer' | 'scout' | 'bomber';
+
+export type UnitType =
+  | 'warrior'
+  | 'rider'
+  | 'archer'
+  | 'defender'
+  | 'swordsman'
+  | 'knight'
+  | 'catapult'
+  | 'mind_bender'
+  | 'giant';
+export type TrainableUnitType = Exclude<UnitType, 'giant'>;
+
+export type TechId =
+  // Branch 1: Climbing
+  | 'climbing'
+  | 'mining'
+  | 'smithery'
+  | 'meditation'
+  | 'philosophy'
+  // Branch 2: Riding
+  | 'riding'
+  | 'roads'
+  | 'trade'
+  | 'free_spirit'
+  | 'chivalry'
+  // Branch 3: Hunting
+  | 'hunting'
+  | 'archery'
+  | 'spiritualism'
+  | 'forestry'
+  | 'mathematics'
+  // Branch 4: Organization
+  | 'organization'
+  | 'farming'
+  | 'construction'
+  | 'strategy'
+  | 'diplomacy'
+  // Branch 5: Fishing
+  | 'fishing'
+  | 'sailing'
+  | 'navigation'
+  | 'ramming'
+  | 'aquatism';
+
+export type CityRewardType =
+  | 'workshop'
+  | 'explorer'
+  | 'wall'
+  | 'resources'
+  | 'border_growth'
+  | 'pop_growth'
+  | 'giant'
+  | 'park';
 export type GameMode = 'vs-ai' | 'hotseat';
 export type TileKey = string; // Always produced by tileKey(x, z) -> `${x},${z}`
 
@@ -15,6 +93,8 @@ export interface Tile {
   z: number;
   terrain: TerrainType;
   resource?: ResourceType;
+  improvement?: ImprovementType;
+  hasRoad?: boolean;
   hasVillage?: boolean;
   territoryCityId?: string;
 }
@@ -34,12 +114,15 @@ export interface Unit {
   ownerId: string;
   homeCityId: string;
   type: UnitType;
+  shipType?: ShipType;
   hp: number;
   maxHp: number;
   attack: number;
   defense: number;
   movement: number;
   range: number;
+  kills: number;
+  isVeteran: boolean;
   hasMoved: boolean;
   hasAttacked: boolean;
   x: number;
@@ -53,6 +136,11 @@ export interface City {
   level: number;
   population: number;
   isCapital: boolean;
+  hasWorkshop: boolean;
+  hasWall: boolean;
+  borderRadius: 1 | 2;
+  parks: number;
+  pendingRewards: number[];
   x: number;
   z: number;
 }

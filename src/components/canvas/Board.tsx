@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
 import { getPopulationForNextLevel } from '../../logic/cities';
+import { getDefenseBonus } from '../../logic/combat';
 import { tileKey } from '../../logic/coords';
-import { getCityUnitCapacity, getCityUnitCount } from '../../logic/queries';
+import {
+  getCityUnitCapacity,
+  getCityUnitCount,
+  isResourceVisibleToPlayer,
+} from '../../logic/queries';
 import { useGameStore } from '../../store/useGameStore';
 import { CityMesh } from './CityMesh';
 import { TileMesh, type BorderEdges } from './TileMesh';
@@ -60,10 +65,17 @@ export function Board() {
           };
         }
 
+        const visibleResource =
+          tile.resource &&
+          isResourceVisibleToPlayer(game, ui.viewingPlayerId, tile.resource)
+            ? tile.resource
+            : undefined;
+
         return (
           <TileMesh
             key={key}
             tile={tile}
+            visibleResource={visibleResource}
             tileKeyStr={key}
             boardCenter={boardCenter}
             isExplored={Boolean(explored[key])}
@@ -106,6 +118,7 @@ export function Board() {
         if (!explored[key]) return null;
         const owner = game.players[unit.ownerId];
         const tile = game.tiles[key];
+        const defenseBonus = getDefenseBonus(game, unit);
         return (
           <UnitMesh
             key={unit.id}
@@ -117,6 +130,9 @@ export function Board() {
             isAttackTarget={validAttackSet.has(key)}
             isOnCity={cityCoordSet.has(key)}
             isOnWater={tile?.terrain === 'water'}
+            isOnOcean={tile?.terrain === 'ocean'}
+            isOnMountain={tile?.terrain === 'mountain'}
+            hasDefenseBonus={defenseBonus > 1}
             isOwnedByActivePlayer={unit.ownerId === game.activePlayerId}
             onClick={clickTile}
             onHover={setHoveredTile}

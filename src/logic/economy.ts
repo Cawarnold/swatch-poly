@@ -1,5 +1,6 @@
 import { TECH_TREE, UNIT_STATS } from '../config/constants';
 import type { GameState, Unit, UnitType } from '../types/game';
+import { canRecoverUnit } from './combat';
 import {
   getCityUnitCapacity,
   getCityUnitCount,
@@ -29,6 +30,9 @@ export function canTrainUnit(
   if (!player) return { ok: false, reason: 'Player not found' };
 
   const stats = UNIT_STATS[unitType];
+  if (!stats.trainable) {
+    return { ok: false, reason: `${stats.label} cannot be trained directly` };
+  }
   if (stats.requiredTech && !hasTech(state, player.id, stats.requiredTech)) {
     return {
       ok: false,
@@ -80,6 +84,8 @@ export function trainUnit(
     defense: stats.defense,
     movement: stats.movement,
     range: stats.range,
+    kills: 0,
+    isVeteran: false,
     hasMoved: true,
     hasAttacked: true,
     x: city.x,
@@ -105,6 +111,23 @@ export function trainUnit(
 
 export function endTurn(state: GameState): GameState {
   if (state.winnerId) return state;
+
+  // Auto-heal any damaged units belonging to the ending player that took no action this turn
+  const autoHealedUnits: Record<string, Unit> = {};
+  for (const [id, unit] of Object.entries(state.units)) {
+    if (unit.ownerId === state.activePlayerId) {
+      const recoverCheck = canRecoverUnit(state, id);
+      if (recoverCheck.ok) {
+        autoHealedUnits[id] = {
+          ...unit,
+          hp: Math.min(unit.maxHp, unit.hp + recoverCheck.healAmount),
+        };
+        continue;
+      }
+    }
+    autoHealedUnits[id] = unit;
+  }
+
   const currentIndex = state.playerOrder.indexOf(state.activePlayerId);
   const nextIndex = (currentIndex + 1) % state.playerOrder.length;
   const wrapped = nextIndex === 0;
@@ -113,7 +136,7 @@ export function endTurn(state: GameState): GameState {
   const income = getPlayerIncome(state, nextPlayerId);
 
   const nextUnits: Record<string, Unit> = {};
-  for (const [id, unit] of Object.entries(state.units)) {
+  for (const [id, unit] of Object.entries(autoHealedUnits)) {
     if (unit.ownerId === nextPlayerId) {
       nextUnits[id] = {
         ...unit,

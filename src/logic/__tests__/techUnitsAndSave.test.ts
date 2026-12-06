@@ -11,6 +11,78 @@ import { deserializeGameState, serializeGameState } from '../saveLoad';
 import { canResearchTech, getTechCost, hasTech, researchTech } from '../tech';
 
 describe('tech tree & terrain unlocks', () => {
+  it('scales tech costs by tier (5/6/7 at 1 city, +1/+2/+3 per city) and applies Philosophy Literacy', () => {
+    const state1City = createInitialGame(2026);
+    // 1 city: Tier 1 = 5, Tier 2 = 6, Tier 3 = 7
+    expect(getTechCost(state1City, 'p1', 'climbing')).toBe(5);
+    expect(getTechCost(state1City, 'p1', 'fishing')).toBe(5);
+    expect(getTechCost(state1City, 'p1', 'sailing')).toBe(6);
+    expect(getTechCost(state1City, 'p1', 'meditation')).toBe(6);
+    expect(getTechCost(state1City, 'p1', 'smithery')).toBe(7);
+    expect(getTechCost(state1City, 'p1', 'philosophy')).toBe(7);
+
+    // 2 cities (+1 city): Tier 1 = 6 (+1), Tier 2 = 8 (+2), Tier 3 = 10 (+3)
+    const state2Cities: GameState = {
+      ...state1City,
+      cities: {
+        ...state1City.cities,
+        'city-3': {
+          ...state1City.cities['city-1'],
+          id: 'city-3',
+          name: 'Valen',
+          isCapital: false,
+          x: 6,
+          z: 2,
+        },
+      },
+    };
+    expect(getTechCost(state2Cities, 'p1', 'climbing')).toBe(6);
+    expect(getTechCost(state2Cities, 'p1', 'mining')).toBe(8);
+    expect(getTechCost(state2Cities, 'p1', 'philosophy')).toBe(10);
+
+    // 3 cities (+2 cities): Tier 1 = 7, Tier 2 = 10, Tier 3 = 13
+    const state3Cities: GameState = {
+      ...state2Cities,
+      cities: {
+        ...state2Cities.cities,
+        'city-4': {
+          ...state1City.cities['city-1'],
+          id: 'city-4',
+          name: 'Nordia',
+          isCapital: false,
+          x: 2,
+          z: 7,
+        },
+      },
+    };
+    expect(getTechCost(state3Cities, 'p1', 'riding')).toBe(7);
+    expect(getTechCost(state3Cities, 'p1', 'mining')).toBe(10);
+    expect(getTechCost(state3Cities, 'p1', 'philosophy')).toBe(13);
+
+    // Literacy (Philosophy) reduces all tech costs by 33%, rounded up (matching exact Polytopia table)
+    const withPhilosophy: GameState = {
+      ...state3Cities,
+      players: {
+        ...state3Cities.players,
+        p1: {
+          ...state3Cities.players.p1,
+          unlockedTechs: { climbing: true, meditation: true, philosophy: true },
+        },
+      },
+    };
+    // 3 cities: T1 7 -> 5, T2 10 -> 7, T3 13 -> 9
+    expect(getTechCost(withPhilosophy, 'p1', 'riding')).toBe(5);
+    expect(getTechCost(withPhilosophy, 'p1', 'mining')).toBe(7);
+    expect(getTechCost(withPhilosophy, 'p1', 'philosophy')).toBe(9);
+
+    // 0 cities: raw 4 -> 3 with Literacy
+    const state0Cities: GameState = {
+      ...withPhilosophy,
+      cities: { 'city-2': state1City.cities['city-2'] },
+    };
+    expect(getTechCost(state0Cities, 'p1', 'riding')).toBe(3);
+  });
+
   it('enforces tech costs, prerequisites, and unlocks mountain climbing + 5x5 vision', () => {
     let state = createInitialGame(2026);
     expect(getTechCost(state, 'p1', 'climbing')).toBe(5);
@@ -43,18 +115,19 @@ describe('tech tree & terrain unlocks', () => {
     expect(isTileExplored(climbed, 'p1', mx + 2, mz + 2)).toBe(true);
   });
 
-  it('unlocks water crossing with Sailing', () => {
+  it('requires an owned Port to embark into shallow water', () => {
     let state = createInitialGame(2026);
+    const c1 = state.cities['city-1'];
     state = {
       ...state,
       players: {
         ...state.players,
-        p1: { ...state.players.p1, stars: 10 },
+        p1: { ...state.players.p1, stars: 20, unlockedTechs: { organization: true, fishing: true } },
       },
       tiles: {
         ...state.tiles,
-        [tileKey(3, 3)]: { x: 3, z: 3, terrain: 'plains' },
-        [tileKey(4, 3)]: { x: 4, z: 3, terrain: 'water' },
+        [tileKey(3, 3)]: { x: 3, z: 3, terrain: 'plains', territoryCityId: c1.id },
+        [tileKey(4, 3)]: { x: 4, z: 3, terrain: 'water', territoryCityId: c1.id },
       },
       units: {
         ...state.units,
@@ -62,9 +135,20 @@ describe('tech tree & terrain unlocks', () => {
       },
     };
 
+    // Open water without a Port is impassable for a land unit
     expect(getValidMoveTiles(state, 'unit-1')).not.toContain(tileKey(4, 3));
-    const withSailing = researchTech(state, 'p1', 'sailing');
-    expect(getValidMoveTiles(withSailing, 'unit-1')).toContain(tileKey(4, 3));
+
+    // Building a Port allows embarking into a Raft
+    const withPort: GameState = {
+      ...state,
+      tiles: {
+        ...state.tiles,
+        [tileKey(4, 3)]: { ...state.tiles[tileKey(4, 3)], improvement: 'port' },
+      },
+    };
+    expect(getValidMoveTiles(withPort, 'unit-1')).toContain(tileKey(4, 3));
+    const embarked = moveUnit(withPort, 'unit-1', 4, 3);
+    expect(embarked.units['unit-1'].shipType).toBe('raft');
   });
 });
 
@@ -170,22 +254,23 @@ describe('multi-unit movement & ranged combat', () => {
     expect(afterShot.units['unit-1'].z).toBe(4);
   });
 
-  it('gates advanced unit training behind unlocked tech', () => {
+  it('gates advanced unit training behind unlocked tech chain', () => {
     const base = createInitialGame(2026);
     const c1 = base.cities['city-1'];
     const cleared: GameState = {
       ...base,
       players: {
         ...base.players,
-        p1: { ...base.players.p1, stars: 10 },
+        p1: { ...base.players.p1, stars: 20 },
       },
       units: {},
     };
 
     expect(canTrainUnit(cleared, c1.id, 'archer').ok).toBe(false);
-    const researched = researchTech(cleared, 'p1', 'archery');
-    expect(canTrainUnit(researched, c1.id, 'archer').ok).toBe(true);
-    const trained = trainUnit(researched, c1.id, 'archer');
+    const withHunting = researchTech(cleared, 'p1', 'hunting');
+    const withArchery = researchTech(withHunting, 'p1', 'archery');
+    expect(canTrainUnit(withArchery, c1.id, 'archer').ok).toBe(true);
+    const trained = trainUnit(withArchery, c1.id, 'archer');
     const archer = Object.values(trained.units)[0];
     expect(archer.type).toBe('archer');
     expect(archer.range).toBe(2);

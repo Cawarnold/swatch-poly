@@ -178,7 +178,7 @@ export function createInitialGame(
     stars: STARTING_STARS,
     isAI: false,
     exploredTiles: {},
-    unlockedTechs: {},
+    unlockedTechs: { organization: true },
   };
 
   const p2: Player = {
@@ -188,7 +188,7 @@ export function createInitialGame(
     stars: STARTING_STARS,
     isAI: mode === 'vs-ai',
     exploredTiles: {},
-    unlockedTechs: {},
+    unlockedTechs: { hunting: true },
   };
 
   const c1: City = {
@@ -198,6 +198,11 @@ export function createInitialGame(
     level: 1,
     population: 0,
     isCapital: true,
+    hasWorkshop: false,
+    hasWall: false,
+    borderRadius: 1,
+    parks: 0,
+    pendingRewards: [],
     x: p1Spawn.x,
     z: p1Spawn.z,
   };
@@ -209,6 +214,11 @@ export function createInitialGame(
     level: 1,
     population: 0,
     isCapital: true,
+    hasWorkshop: false,
+    hasWall: false,
+    borderRadius: 1,
+    parks: 0,
+    pendingRewards: [],
     x: p2Spawn.x,
     z: p2Spawn.z,
   };
@@ -225,6 +235,8 @@ export function createInitialGame(
     defense: warriorStats.defense,
     movement: warriorStats.movement,
     range: warriorStats.range,
+    kills: 0,
+    isVeteran: false,
     hasMoved: false,
     hasAttacked: false,
     x: p1Spawn.x,
@@ -242,6 +254,8 @@ export function createInitialGame(
     defense: warriorStats.defense,
     movement: warriorStats.movement,
     range: warriorStats.range,
+    kills: 0,
+    isVeteran: false,
     hasMoved: false,
     hasAttacked: false,
     x: p2Spawn.x,
@@ -303,37 +317,107 @@ export function createInitialGame(
     tryPlaceFrom(interiorCandidates, 2);
   }
 
-  // Scatter harvestable resources on non-city, non-village land tiles
-  const reservedKeys = new Set(placedSites.map((c) => tileKey(c.x, c.z)));
+  // Classify sea tiles: coastal tiles touching land stay shallow 'water'; deep sea becomes 'ocean'
   for (const tile of Object.values(tiles)) {
-    const key = tileKey(tile.x, tile.z);
-    if (reservedKeys.has(key)) continue;
-    if (tile.terrain === 'plains' && rng() < 0.25) {
-      tiles[key] = { ...tile, resource: 'fruit' };
-    } else if (tile.terrain === 'forest' && rng() < 0.3) {
-      tiles[key] = { ...tile, resource: 'game' };
+    if (tile.terrain !== 'water') continue;
+    const touchesLand = getNeighbors8(tile.x, tile.z, mapSize).some((n) => {
+      const nt = tiles[tileKey(n.x, n.z)].terrain;
+      return nt !== 'water' && nt !== 'ocean';
+    });
+    if (!touchesLand) {
+      tiles[tileKey(tile.x, tile.z)] = { ...tile, terrain: 'ocean' };
     }
   }
 
-  // Guarantee at least 2 harvestable resources inside each Capital's 3x3 territory
-  for (const spawn of [p1Spawn, p2Spawn]) {
+  // Scatter harvestable resources on non-city, non-village tiles
+  const reservedKeys = new Set(placedSites.map((c) => tileKey(c.x, c.z)));
+  let oreCount = 0;
+  let starfishCount = 0;
+  const mountainTiles: Tile[] = [];
+  const oceanTiles: Tile[] = [];
+  for (const tile of Object.values(tiles)) {
+    const key = tileKey(tile.x, tile.z);
+    if (reservedKeys.has(key)) continue;
+    if (tile.terrain === 'plains') {
+      const roll = rng();
+      if (roll < 0.22) {
+        tiles[key] = { ...tile, resource: 'fruit' };
+      } else if (roll < 0.45) {
+        tiles[key] = { ...tile, resource: 'crop' };
+      }
+    } else if (tile.terrain === 'forest' && rng() < 0.34) {
+      tiles[key] = { ...tile, resource: 'game' };
+    } else if (tile.terrain === 'mountain') {
+      mountainTiles.push(tile);
+      if (rng() < 0.5) {
+        tiles[key] = { ...tile, resource: 'ore' };
+        oreCount++;
+      }
+    } else if (tile.terrain === 'water') {
+      if (rng() < 0.32) {
+        tiles[key] = { ...tile, resource: 'fish' };
+      }
+    } else if (tile.terrain === 'ocean') {
+      oceanTiles.push(tile);
+      if (rng() < 0.35) {
+        tiles[key] = { ...tile, resource: 'starfish' };
+        starfishCount++;
+      }
+    }
+  }
+  // Guarantee at least 1 mountain has Metal Ore if any mountains exist
+  if (oreCount === 0 && mountainTiles.length > 0) {
+    const chosen = mountainTiles[randomInt(rng, 0, mountainTiles.length - 1)];
+    tiles[tileKey(chosen.x, chosen.z)] = { ...chosen, resource: 'ore' };
+  }
+  // Guarantee at least 1 ocean tile has a Starfish if any ocean tiles exist
+  if (starfishCount === 0 && oceanTiles.length > 0) {
+    const chosen = oceanTiles[randomInt(rng, 0, oceanTiles.length - 1)];
+    tiles[tileKey(chosen.x, chosen.z)] = { ...chosen, resource: 'starfish' };
+  }
+
+  // Guarantee each Capital starts with at least 2 resources matching its starting tech:
+  // P1 (Organization) -> 2 Fruit; P2 (Hunting) -> 2 Wild Game.
+  const ensureStarterResources = (
+    spawn: Coord,
+    targetTerrain: 'plains' | 'forest',
+    targetResource: 'fruit' | 'game',
+  ) => {
     const radiusTiles = getTilesInRadius(spawn.x, spawn.z, 1, mapSize);
-    let count = radiusTiles.filter((c) => Boolean(tiles[tileKey(c.x, c.z)].resource)).length;
+    let count = radiusTiles.filter(
+      (c) => tiles[tileKey(c.x, c.z)].resource === targetResource,
+    ).length;
+
+    // Pass 1: use existing matching terrain without a resource
     for (const c of radiusTiles) {
       if (count >= 2) break;
       const key = tileKey(c.x, c.z);
       if (reservedKeys.has(key)) continue;
       const tile = tiles[key];
-      if (tile.resource) continue;
-      if (tile.terrain === 'plains') {
-        tiles[key] = { ...tile, resource: 'fruit' };
-        count++;
-      } else if (tile.terrain === 'forest') {
-        tiles[key] = { ...tile, resource: 'game' };
+      if (tile.terrain === targetTerrain && !tile.resource) {
+        tiles[key] = { ...tile, resource: targetResource };
         count++;
       }
     }
-  }
+
+    // Pass 2: convert a non-edge plains/forest tile if still under 2
+    for (const c of radiusTiles) {
+      if (count >= 2) break;
+      const isEdge = c.x === 0 || c.z === 0 || c.x === mapSize - 1 || c.z === mapSize - 1;
+      if (isEdge) continue;
+      const key = tileKey(c.x, c.z);
+      if (reservedKeys.has(key)) continue;
+      const tile = tiles[key];
+      if (tile.resource === targetResource) continue;
+      if (tile.terrain === 'plains' || tile.terrain === 'forest') {
+        tiles[key] = { ...tile, terrain: targetTerrain, resource: targetResource };
+        count++;
+      }
+    }
+  };
+
+  ensureStarterResources(p1Spawn, 'plains', 'fruit');
+  ensureStarterResources(p2Spawn, 'forest', 'game');
 
   let state: GameState = {
     seed: normalizedSeed,

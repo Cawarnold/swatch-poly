@@ -30,4 +30,17 @@
 - [x] Tech tree unlocking terrain movement (Climbing + 5×5 mountain vision, Sailing), and unit classes (Rider, Archer, Defender, Swordsman)
 - [x] Distinct 3D low-poly silhouettes per unit class + wooden boat hull on water + smooth movement glide animation
 - [x] Quick Save / Load (`localStorage`) + JSON Save Export / Import
-- [ ] Optional next: Swatch tribes/palettes twist, sound effects, larger maps & 3–4 player FFA
+
+## Milestone 5: Polytopia Depth *(Complete)*
+- [x] City level-up reward choices (Lv.2 Workshop/Explorer, Lv.3 4× City Wall/Resources, Lv.4 5×5 Border Growth/Pop Growth, Lv.5+ Giant/Park)
+- [x] 3D stone battlements, workshop/park city accents, and Giant colossus silhouette
+- [x] Unit Recover (+4 HP in owned territory / +2 HP outside), End-of-Turn Auto-Heal & Veteran Promotion (3 kills → +5 max HP & full heal)
+- [x] Full 25-tech radial tree with exact Polytopia cost scaling (`4 + tier × cities`) & Literacy discount, plus full land economy & unit roster (`Knight`, `Catapult`, `Mind Bender`, `Mine`, `Farm`, `Lumber Hut`, `Sawmill`, `Windmill`, `Forge`, `Market`, `Roads`, `Temples`)
+- [x] AI auto-claims city rewards, promotes veterans, and recovers wounded units
+
+## Milestone 6: Naval Overhaul *(Complete)*
+- [x] Shallow coastal `water` vs deep `ocean` terrain + `Starfish` (`+10 ★` with Navigation, revealed by Fishing)
+- [x] `Port` improvement (`7 ★ → +1 Pop`, Market synergy) & embarkation into `Raft` / `Juggernaut` + automatic landing `Disembark`
+- [x] Modern Polytopia naval ships (`Raft`, `Rammer`, `Scout`, `Bomber`, `Juggernaut`) with `Splash`, `Stiff`, and radius-2 `Scout` vision
+- [x] Distinct 3D low-poly hulls, harbor pier ports, and coral starfish props + HUD ship upgrade controls
+- [ ] Optional next: Phase C (`Diplomacy`, `Cloak` / `Dagger` / `Dinghy` / `Pirate`, Monuments/Tasks), Rider `Escape`, Swatch tribe palettes, larger maps & 3–4 player FFA, procedural Web Audio SFX

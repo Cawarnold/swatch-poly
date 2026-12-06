@@ -1,13 +1,30 @@
 import { VISION_RADIUS } from '../config/constants';
-import type { Coord, GameState, TechId, UnitType } from '../types/game';
+import type {
+  CityRewardType,
+  Coord,
+  GameState,
+  TechId,
+  TrainableUnitType,
+  UpgradeableShipType,
+} from '../types/game';
 import {
   canCaptureAtUnit,
   canHarvestResource,
   captureAtUnit,
+  claimCityReward,
   getPopulationForNextLevel,
+  getRewardOptionsForLevel,
   harvestResource,
 } from './cities';
-import { attackUnit, getValidAttackTargets, previewCombat } from './combat';
+import {
+  attackUnit,
+  canPromoteUnit,
+  canRecoverUnit,
+  getValidAttackTargets,
+  previewCombat,
+  promoteUnit,
+  recoverUnit,
+} from './combat';
 import {
   chebyshevDistance,
   getTilesInRadius,
@@ -16,27 +33,45 @@ import {
 } from './coords';
 import { canTrainUnit, endTurn, trainUnit } from './economy';
 import { getValidMoveTiles, moveUnit } from './movement';
+import { canUpgradeShip, getEffectiveUnitStats, upgradeShip } from './naval';
 import { getCityAt, getTile, getUnitAt, isTileExplored } from './queries';
 import { canResearchTech, researchTech } from './tech';
 
 export type AiAction =
+  | { type: 'claimReward'; cityId: string; reward: CityRewardType }
+  | { type: 'promote'; unitId: string }
+  | { type: 'upgradeShip'; unitId: string; targetShip: UpgradeableShipType }
   | { type: 'capture'; unitId: string }
   | { type: 'harvest'; x: number; z: number }
   | { type: 'research'; techId: TechId }
-  | { type: 'train'; cityId: string; unitType: UnitType }
+  | { type: 'train'; cityId: string; unitType: TrainableUnitType }
   | { type: 'attack'; attackerId: string; targetX: number; targetZ: number }
+  | { type: 'recover'; unitId: string }
   | { type: 'move'; unitId: string; targetX: number; targetZ: number }
   | { type: 'endTurn' };
 
 const AI_TECH_PRIORITY: readonly TechId[] = [
+  'hunting',
+  'organization',
   'riding',
-  'archery',
   'climbing',
-  'shields',
+  'forestry',
+  'farming',
+  'mining',
+  'archery',
+  'strategy',
+  'roads',
   'smithery',
+  'mathematics',
+  'free_spirit',
+  'chivalry',
+  'meditation',
+  'philosophy',
 ];
 
-const AI_TRAIN_PRIORITY: readonly UnitType[] = [
+const AI_TRAIN_PRIORITY: readonly TrainableUnitType[] = [
+  'knight',
+  'catapult',
   'swordsman',
   'rider',
   'archer',
@@ -116,9 +151,39 @@ export function chooseNextAiAction(state: GameState): AiAction {
   if (state.winnerId) return { type: 'endTurn' };
   const aiId = state.activePlayerId;
 
+  // 0a. Claim any pending city level-up rewards first (always picks first strategic option: workshop -> wall -> border_growth -> giant)
+  const myCitiesSorted = Object.values(state.cities)
+    .filter((c) => c.ownerId === aiId)
+    .sort((a, b) => Number(b.isCapital) - Number(a.isCapital) || a.id.localeCompare(b.id));
+
+  for (const city of myCitiesSorted) {
+    if (city.pendingRewards.length > 0) {
+      const [preferred] = getRewardOptionsForLevel(city.pendingRewards[0]);
+      return { type: 'claimReward', cityId: city.id, reward: preferred };
+    }
+  }
+
   const myUnits = Object.values(state.units)
     .filter((u) => u.ownerId === aiId)
     .sort((a, b) => a.id.localeCompare(b.id));
+
+  // 0b. Promote any veteran-eligible AI unit immediately (free action!)
+  for (const unit of myUnits) {
+    if (canPromoteUnit(state, unit.id)) {
+      return { type: 'promote', unitId: unit.id };
+    }
+  }
+
+  // 0c. Upgrade any Rafts into Rammers/Scouts/Bombers if unlocked & affordable
+  for (const unit of myUnits) {
+    if (unit.shipType === 'raft') {
+      for (const targetShip of ['bomber', 'rammer', 'scout'] as const) {
+        if (canUpgradeShip(state, unit.id, targetShip).ok) {
+          return { type: 'upgradeShip', unitId: unit.id, targetShip };
+        }
+      }
+    }
+  }
 
   // 1. Capture any neutral village or enemy city immediately
   for (const unit of myUnits) {
@@ -184,6 +249,13 @@ export function chooseNextAiAction(state: GameState): AiAction {
     };
   }
 
+  // 3b. Recover heavily wounded AI units (<= 50% HP) when safe
+  for (const unit of myUnits) {
+    if (unit.hp <= Math.floor(unit.maxHp * 0.5) && canRecoverUnit(state, unit.id).ok) {
+      return { type: 'recover', unitId: unit.id };
+    }
+  }
+
   // 4. Move unmoved units toward objectives or unexplored fog
   const objectives = getKnownObjectives(state, aiId);
   const center: Coord = {
@@ -223,8 +295,9 @@ export function chooseNextAiAction(state: GameState): AiAction {
       }
 
       // Bonus for stepping into attack range of an enemy unit
+      const effRange = getEffectiveUnitStats(unit).range;
       const enemyDist = minDistanceToAny(coord, objectives.enemyUnits);
-      if (enemyDist !== null && enemyDist <= unit.range && !unit.hasAttacked) {
+      if (enemyDist !== null && enemyDist <= effRange && !unit.hasAttacked) {
         score += 55;
       } else if (enemyDist !== null) {
         score += Math.max(0, 28 - enemyDist * 3);
@@ -306,6 +379,14 @@ export function chooseNextAiAction(state: GameState): AiAction {
 
 export function applyAiAction(state: GameState, action: AiAction): GameState {
   switch (action.type) {
+    case 'claimReward':
+      return claimCityReward(state, action.cityId, action.reward);
+    case 'promote':
+      return promoteUnit(state, action.unitId);
+    case 'upgradeShip':
+      return upgradeShip(state, action.unitId, action.targetShip);
+    case 'recover':
+      return recoverUnit(state, action.unitId);
     case 'capture':
       return captureAtUnit(state, action.unitId);
     case 'harvest':
@@ -343,11 +424,15 @@ export function isAiActionVisibleToPlayer(
           isTileExplored(state, viewerId, action.targetX, action.targetZ),
       );
     }
-    case 'capture': {
+    case 'capture':
+    case 'promote':
+    case 'upgradeShip':
+    case 'recover': {
       const unit = state.units[action.unitId];
       return Boolean(unit && isTileExplored(state, viewerId, unit.x, unit.z));
     }
-    case 'train': {
+    case 'train':
+    case 'claimReward': {
       const city = state.cities[action.cityId];
       return Boolean(city && isTileExplored(state, viewerId, city.x, city.z));
     }

@@ -70,9 +70,13 @@ describe('combat', () => {
       defenseBonus: 1.0,
     });
 
-    // Defender on forest (1.5x defense bonus): 4 dealt, 5 retaliation
+    // Defender on forest WITH Archery (1.5x defense bonus): 4 dealt, 5 retaliation
     const forestArena: GameState = {
       ...arena,
+      players: {
+        ...arena.players,
+        p2: { ...arena.players.p2, unlockedTechs: { hunting: true, archery: true } },
+      },
       tiles: {
         ...arena.tiles,
         [tileKey(5, 4)]: { x: 5, z: 4, terrain: 'forest' },
@@ -153,6 +157,11 @@ describe('combat', () => {
           level: 1,
           population: 0,
           isCapital: false,
+          hasWorkshop: false,
+          hasWall: false,
+          borderRadius: 1,
+          parks: 0,
+          pendingRewards: [],
           x: 8,
           z: 2,
         },
@@ -271,7 +280,7 @@ describe('villages, city capture & resource harvesting', () => {
   it('harvests resources in owned territory and levels up the city at level+1 population', () => {
     const game = createInitialGame(2026);
     const resourceTiles = Object.values(game.tiles).filter(
-      (t) => t.territoryCityId === 'city-1' && Boolean(t.resource),
+      (t) => t.territoryCityId === 'city-1' && t.resource === 'fruit',
     );
     expect(resourceTiles.length).toBeGreaterThanOrEqual(2);
     expect(getPopulationForNextLevel(1)).toBe(2);

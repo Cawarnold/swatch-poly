@@ -28,10 +28,10 @@ describe('mapGen & visibility', () => {
     expect(game.playerOrder).toEqual(['p1', 'p2']);
 
     for (let i = 0; i < MAP_SIZE; i++) {
-      expect(game.tiles[tileKey(i, 0)].terrain).toBe('water');
-      expect(game.tiles[tileKey(i, MAP_SIZE - 1)].terrain).toBe('water');
-      expect(game.tiles[tileKey(0, i)].terrain).toBe('water');
-      expect(game.tiles[tileKey(MAP_SIZE - 1, i)].terrain).toBe('water');
+      expect(['water', 'ocean']).toContain(game.tiles[tileKey(i, 0)].terrain);
+      expect(['water', 'ocean']).toContain(game.tiles[tileKey(i, MAP_SIZE - 1)].terrain);
+      expect(['water', 'ocean']).toContain(game.tiles[tileKey(0, i)].terrain);
+      expect(['water', 'ocean']).toContain(game.tiles[tileKey(MAP_SIZE - 1, i)].terrain);
     }
 
     const c1 = game.cities['city-1'];

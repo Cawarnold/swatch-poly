@@ -1,4 +1,4 @@
-import { TECH_TREE } from '../config/constants';
+import { TECH_BASE_COST, TECH_TREE } from '../config/constants';
 import type { GameState, TechId } from '../types/game';
 
 export interface TechCheckResult {
@@ -16,6 +16,13 @@ export function hasTech(
   return Boolean(state.players[playerId]?.unlockedTechs?.[techId]);
 }
 
+/**
+ * Exact Polytopia tech cost scaling:
+ * - rawCost = 4 + tier * ownedCities (works for 0 cities too: 4)
+ *   - 1 city: Tier 1 = 5, Tier 2 = 6, Tier 3 = 7
+ *   - Per extra city: +1 (T1), +2 (T2), +3 (T3)
+ * - With Literacy (Philosophy): 33% cost reduction rounded up -> Math.ceil((rawCost * 2) / 3)
+ */
 export function getTechCost(
   state: GameState,
   playerId: string,
@@ -25,7 +32,11 @@ export function getTechCost(
   const ownedCities = Object.values(state.cities).filter(
     (c) => c.ownerId === playerId,
   ).length;
-  return def.baseCost + Math.max(1, ownedCities) * def.tier;
+  const rawCost = TECH_BASE_COST + def.tier * ownedCities;
+  if (hasTech(state, playerId, 'philosophy')) {
+    return Math.ceil((rawCost * 2) / 3);
+  }
+  return rawCost;
 }
 
 export function canResearchTech(

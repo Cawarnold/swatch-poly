@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { MAP_SIZE, TECH_IDS, UNIT_TYPES } from '../config/constants';
+import {
+  MAP_SIZE,
+  TECH_IDS,
+  UNIT_TYPES,
+  UPGRADEABLE_SHIP_TYPES,
+} from '../config/constants';
 import {
   applyAiAction,
   chooseNextAiAction,
@@ -9,16 +14,29 @@ import {
   canCaptureAtUnit,
   canHarvestResource,
   captureAtUnit,
+  claimCityReward as applyCityReward,
   getPopulationForNextLevel,
+  getRewardOptionsForLevel,
   harvestResource,
   type CaptureCheckResult,
   type HarvestCheckResult,
 } from '../logic/cities';
 import {
   attackUnit,
+  canDisbandUnit,
+  canMindBendHeal,
+  canPromoteUnit,
+  canRecoverUnit,
+  disbandUnit,
+  getDefenseBonus,
   getValidAttackTargets,
+  mindBendHealAllies,
   previewCombat,
+  promoteUnit,
+  recoverUnit,
   type CombatPreview,
+  type DisbandCheckResult,
+  type RecoverCheckResult,
 } from '../logic/combat';
 import { parseTileKey, tileKey } from '../logic/coords';
 import {
@@ -27,8 +45,20 @@ import {
   trainUnit,
   type TrainCheckResult,
 } from '../logic/economy';
+import {
+  applyTileAction,
+  getAvailableTileActions,
+  type TileActionOption,
+} from '../logic/improvements';
 import { createInitialGame } from '../logic/mapGen';
 import { getValidMoveTiles, moveUnit } from '../logic/movement';
+import {
+  canUpgradeShip,
+  getEffectiveUnitStats,
+  upgradeShip,
+  type EffectiveUnitStats,
+  type ShipUpgradeCheckResult,
+} from '../logic/naval';
 import {
   getCityAt,
   getCityIncome,
@@ -37,6 +67,7 @@ import {
   getPlayerIncome,
   getTile,
   getUnitAt,
+  isResourceVisibleToPlayer,
   isTileExplored,
 } from '../logic/queries';
 import { deserializeGameState, serializeGameState } from '../logic/saveLoad';
@@ -45,7 +76,23 @@ import {
   researchTech as applyResearchTech,
   type TechCheckResult,
 } from '../logic/tech';
-import type { GameMode, GameState, TechId, TileKey, UnitType } from '../types/game';
+import type {
+  CityRewardType,
+  GameMode,
+  GameState,
+  TechId,
+  TileActionId,
+  TileKey,
+  TrainableUnitType,
+  UpgradeableShipType,
+} from '../types/game';
+
+export interface PendingCityReward {
+  cityId: string;
+  cityName: string;
+  reachedLevel: number;
+  options: [CityRewardType, CityRewardType];
+}
 
 export interface UIState {
   selectedUnitId: string | null;
@@ -60,10 +107,19 @@ export interface UIState {
   selectedCityNextLevelPop: number;
   selectedCityUnitCount: number;
   selectedCityUnitCapacity: number;
-  trainChecks: Record<UnitType, TrainCheckResult>;
+  trainChecks: Record<TrainableUnitType, TrainCheckResult>;
   techChecks: Record<TechId, TechCheckResult>;
   canCapture: CaptureCheckResult;
   canHarvest: HarvestCheckResult;
+  tileActions: TileActionOption[];
+  canRecover: RecoverCheckResult;
+  canPromote: boolean;
+  canDisband: DisbandCheckResult;
+  canMindBendHeal: boolean;
+  selectedUnitDefenseBonus: number;
+  selectedUnitEffectiveStats: EffectiveUnitStats | null;
+  shipUpgradeChecks: Record<UpgradeableShipType, ShipUpgradeCheckResult>;
+  pendingReward: PendingCityReward | null;
   combatPreview: CombatPreview | null;
   isAiThinking: boolean;
   isNewGameModalOpen: boolean;
@@ -79,10 +135,17 @@ export interface GameStore {
   setNewGameModalOpen: (open: boolean) => void;
   setTechTreeOpen: (open: boolean) => void;
   clickTile: (x: number, z: number) => void;
-  trainUnitInSelectedCity: (unitType: UnitType) => void;
+  trainUnitInSelectedCity: (unitType: TrainableUnitType) => void;
   researchTech: (techId: TechId) => void;
+  claimCityReward: (cityId: string, reward: CityRewardType) => void;
   captureWithSelectedUnit: () => void;
+  recoverSelectedUnit: () => void;
+  promoteSelectedUnit: () => void;
+  disbandSelectedUnit: () => void;
+  mindBendHealSelectedUnit: () => void;
+  upgradeSelectedShip: (targetShip: UpgradeableShipType) => void;
   harvestSelectedTile: () => void;
+  performTileAction: (actionId: TileActionId) => void;
   quickSave: () => boolean;
   quickLoad: () => { ok: boolean; error?: string };
   exportSaveJson: () => string;
@@ -122,6 +185,25 @@ function computeCombatPreview(
   return previewCombat(game, selectedUnitId, defender.id);
 }
 
+function findPendingHumanReward(game: GameState): PendingCityReward | null {
+  if (game.winnerId) return null;
+  const activePlayer = game.players[game.activePlayerId];
+  if (!activePlayer || activePlayer.isAI) return null;
+
+  for (const city of Object.values(game.cities)) {
+    if (city.ownerId === game.activePlayerId && city.pendingRewards.length > 0) {
+      const reachedLevel = city.pendingRewards[0];
+      return {
+        cityId: city.id,
+        cityName: city.name,
+        reachedLevel,
+        options: getRewardOptionsForLevel(reachedLevel),
+      };
+    }
+  }
+  return null;
+}
+
 function computeUIState(
   game: GameState,
   selectedUnitId: string | null,
@@ -137,7 +219,7 @@ function computeUIState(
   const validAttackKeys = selectedUnitId ? getValidAttackTargets(game, selectedUnitId) : [];
   const viewingPlayerIncome = getPlayerIncome(game, viewingPlayerId);
   const selectedCity = selectedCityId ? game.cities[selectedCityId] : undefined;
-  const selectedCityIncome = selectedCity ? getCityIncome(selectedCity) : 0;
+  const selectedCityIncome = selectedCity ? getCityIncome(selectedCity, game) : 0;
   const selectedCityNextLevelPop = selectedCity
     ? getPopulationForNextLevel(selectedCity.level)
     : 0;
@@ -148,7 +230,7 @@ function computeUIState(
     ? getCityUnitCapacity(selectedCity)
     : 0;
 
-  const trainChecks = {} as Record<UnitType, TrainCheckResult>;
+  const trainChecks = {} as Record<TrainableUnitType, TrainCheckResult>;
   for (const unitType of UNIT_TYPES) {
     trainChecks[unitType] = selectedCityId
       ? canTrainUnit(game, selectedCityId, unitType)
@@ -164,11 +246,40 @@ function computeUIState(
     ? canCaptureAtUnit(game, selectedUnitId)
     : { ok: false };
 
+  const canRecover: RecoverCheckResult = selectedUnitId
+    ? canRecoverUnit(game, selectedUnitId)
+    : { ok: false, healAmount: 0 };
+
+  const canPromote = selectedUnitId ? canPromoteUnit(game, selectedUnitId) : false;
+  const canDisband: DisbandCheckResult = selectedUnitId
+    ? canDisbandUnit(game, selectedUnitId)
+    : { ok: false, refundStars: 0 };
+  const mindBendHeal = selectedUnitId ? canMindBendHeal(game, selectedUnitId) : false;
+
+  const selectedUnit = selectedUnitId ? game.units[selectedUnitId] : undefined;
+  const selectedUnitDefenseBonus = selectedUnit
+    ? getDefenseBonus(game, selectedUnit)
+    : 1.0;
+  const selectedUnitEffectiveStats = selectedUnit
+    ? getEffectiveUnitStats(selectedUnit)
+    : null;
+
+  const shipUpgradeChecks = {} as Record<UpgradeableShipType, ShipUpgradeCheckResult>;
+  for (const shipType of UPGRADEABLE_SHIP_TYPES) {
+    shipUpgradeChecks[shipType] = selectedUnitId
+      ? canUpgradeShip(game, selectedUnitId, shipType)
+      : { ok: false, cost: 0, reason: 'No unit selected' };
+  }
+
   let canHarvest: HarvestCheckResult = { ok: false };
+  let tileActions: TileActionOption[] = [];
   if (selectedTileKey) {
     const { x, z } = parseTileKey(selectedTileKey);
     canHarvest = canHarvestResource(game, x, z);
+    tileActions = getAvailableTileActions(game, x, z);
   }
+
+  const pendingReward = findPendingHumanReward(game);
 
   const combatPreview = computeCombatPreview(
     game,
@@ -194,6 +305,15 @@ function computeUIState(
     techChecks,
     canCapture,
     canHarvest,
+    tileActions,
+    canRecover,
+    canPromote,
+    canDisband,
+    canMindBendHeal: mindBendHeal,
+    selectedUnitDefenseBonus,
+    selectedUnitEffectiveStats,
+    shipUpgradeChecks,
+    pendingReward,
     combatPreview,
     isAiThinking,
     isNewGameModalOpen,
@@ -303,16 +423,21 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     clickTile: (x, z) => {
       const { game, ui } = get();
-      if (ui.isAiThinking || game.winnerId) return;
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward) return;
       const key = tileKey(x, z);
 
       if (ui.selectedUnitId && ui.validAttackKeys.includes(key)) {
         const nextGame = attackUnit(game, ui.selectedUnitId, x, z);
+        const persistTargets = getValidAttackTargets(nextGame, ui.selectedUnitId);
+        const keepSelected =
+          persistTargets.length > 0 || canPromoteUnit(nextGame, ui.selectedUnitId)
+            ? ui.selectedUnitId
+            : null;
         set({
           game: nextGame,
           ui: computeUIState(
             nextGame,
-            null,
+            keepSelected,
             null,
             null,
             ui.hoveredTileKey,
@@ -326,8 +451,12 @@ export const useGameStore = create<GameStore>((set, get) => {
 
       if (ui.selectedUnitId && ui.validMoveKeys.includes(key)) {
         const nextGame = moveUnit(game, ui.selectedUnitId, x, z);
+        const movedUnit = nextGame.units[ui.selectedUnitId];
         const followUpAttacks = getValidAttackTargets(nextGame, ui.selectedUnitId);
-        const keepSelected = followUpAttacks.length > 0 ? ui.selectedUnitId : null;
+        const keepSelected =
+          followUpAttacks.length > 0 || movedUnit?.shipType === 'raft'
+            ? ui.selectedUnitId
+            : null;
         set({
           game: nextGame,
           ui: computeUIState(
@@ -367,7 +496,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       const tile = getTile(game, x, z);
 
       if (ownedUnit && ownedCity) {
-        const unitCanAct = !ownedUnit.hasMoved || !ownedUnit.hasAttacked;
+        const unitCanAct =
+          !ownedUnit.hasMoved ||
+          !ownedUnit.hasAttacked ||
+          canPromoteUnit(game, ownedUnit.id);
         if (unitCanAct && ui.selectedUnitId !== ownedUnit.id) {
           set({
             ui: computeUIState(
@@ -443,7 +575,12 @@ export const useGameStore = create<GameStore>((set, get) => {
         return;
       }
 
-      if (tile?.resource) {
+      const hasVisibleResource = Boolean(
+        tile?.resource &&
+          isResourceVisibleToPlayer(game, ui.viewingPlayerId, tile.resource),
+      );
+      const availableActions = getAvailableTileActions(game, x, z);
+      if (hasVisibleResource || availableActions.length > 0) {
         set({
           ui: computeUIState(
             game,
@@ -475,7 +612,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     trainUnitInSelectedCity: (unitType) => {
       const { game, ui } = get();
-      if (ui.isAiThinking || game.winnerId || !ui.selectedCityId) return;
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedCityId) return;
       const nextGame = trainUnit(game, ui.selectedCityId, unitType);
       if (nextGame === game) return;
       set({
@@ -495,7 +632,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     researchTech: (techId) => {
       const { game, ui } = get();
-      if (ui.isAiThinking || game.winnerId) return;
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward) return;
       const nextGame = applyResearchTech(game, game.activePlayerId, techId);
       if (nextGame === game) return;
       set({
@@ -513,9 +650,29 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
     },
 
+    claimCityReward: (cityId, reward) => {
+      const { game, ui } = get();
+      if (ui.isAiThinking || game.winnerId) return;
+      const nextGame = applyCityReward(game, cityId, reward);
+      if (nextGame === game) return;
+      set({
+        game: nextGame,
+        ui: computeUIState(
+          nextGame,
+          null,
+          cityId,
+          null,
+          ui.hoveredTileKey,
+          false,
+          ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
+        ),
+      });
+    },
+
     captureWithSelectedUnit: () => {
       const { game, ui } = get();
-      if (ui.isAiThinking || game.winnerId || !ui.selectedUnitId) return;
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedUnitId) return;
       const nextGame = captureAtUnit(game, ui.selectedUnitId);
       if (nextGame === game) return;
       set({
@@ -533,11 +690,132 @@ export const useGameStore = create<GameStore>((set, get) => {
       });
     },
 
+    recoverSelectedUnit: () => {
+      const { game, ui } = get();
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedUnitId) return;
+      const nextGame = recoverUnit(game, ui.selectedUnitId);
+      if (nextGame === game) return;
+      set({
+        game: nextGame,
+        ui: computeUIState(
+          nextGame,
+          null,
+          null,
+          null,
+          ui.hoveredTileKey,
+          false,
+          ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
+        ),
+      });
+    },
+
+    promoteSelectedUnit: () => {
+      const { game, ui } = get();
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedUnitId) return;
+      const nextGame = promoteUnit(game, ui.selectedUnitId);
+      if (nextGame === game) return;
+      set({
+        game: nextGame,
+        ui: computeUIState(
+          nextGame,
+          ui.selectedUnitId,
+          null,
+          null,
+          ui.hoveredTileKey,
+          false,
+          ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
+        ),
+      });
+    },
+
+    disbandSelectedUnit: () => {
+      const { game, ui } = get();
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedUnitId) return;
+      const nextGame = disbandUnit(game, ui.selectedUnitId);
+      if (nextGame === game) return;
+      set({
+        game: nextGame,
+        ui: computeUIState(
+          nextGame,
+          null,
+          null,
+          null,
+          ui.hoveredTileKey,
+          false,
+          ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
+        ),
+      });
+    },
+
+    mindBendHealSelectedUnit: () => {
+      const { game, ui } = get();
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedUnitId) return;
+      const nextGame = mindBendHealAllies(game, ui.selectedUnitId);
+      if (nextGame === game) return;
+      set({
+        game: nextGame,
+        ui: computeUIState(
+          nextGame,
+          null,
+          null,
+          null,
+          ui.hoveredTileKey,
+          false,
+          ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
+        ),
+      });
+    },
+
+    upgradeSelectedShip: (targetShip) => {
+      const { game, ui } = get();
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedUnitId) return;
+      const nextGame = upgradeShip(game, ui.selectedUnitId, targetShip);
+      if (nextGame === game) return;
+      set({
+        game: nextGame,
+        ui: computeUIState(
+          nextGame,
+          ui.selectedUnitId,
+          null,
+          null,
+          ui.hoveredTileKey,
+          false,
+          ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
+        ),
+      });
+    },
+
     harvestSelectedTile: () => {
       const { game, ui } = get();
-      if (ui.isAiThinking || game.winnerId || !ui.selectedTileKey) return;
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedTileKey) return;
       const { x, z } = parseTileKey(ui.selectedTileKey);
       const nextGame = harvestResource(game, x, z);
+      if (nextGame === game) return;
+      set({
+        game: nextGame,
+        ui: computeUIState(
+          nextGame,
+          null,
+          null,
+          null,
+          ui.hoveredTileKey,
+          false,
+          ui.isNewGameModalOpen,
+          ui.isTechTreeOpen,
+        ),
+      });
+    },
+
+    performTileAction: (actionId) => {
+      const { game, ui } = get();
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward || !ui.selectedTileKey) return;
+      const { x, z } = parseTileKey(ui.selectedTileKey);
+      const nextGame = applyTileAction(game, x, z, actionId);
       if (nextGame === game) return;
       set({
         game: nextGame,
@@ -590,7 +868,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     endTurn: () => {
       const { game, ui } = get();
-      if (ui.isAiThinking || game.winnerId) return;
+      if (ui.isAiThinking || game.winnerId || ui.pendingReward) return;
       const nextGame = resolveEndTurn(game);
       const nextActiveIsAi = Boolean(
         !nextGame.winnerId && nextGame.players[nextGame.activePlayerId]?.isAI,

@@ -39,24 +39,52 @@ export function deserializeGameState(json: string): DeserializeResult {
       return { ok: false, error: 'Active player missing from save file.' };
     }
 
-    // Backfill optional M4 fields gracefully for older saves
+    // Backfill optional M4/M5/25-tech fields gracefully for older saves
     const normalizedPlayers = { ...candidate.players };
     for (const [id, player] of Object.entries(normalizedPlayers)) {
+      const rawTechs = { ...(player.unlockedTechs ?? {}) } as Record<string, true>;
+      if (rawTechs.shields) {
+        rawTechs.strategy = true;
+        delete rawTechs.shields;
+      }
       normalizedPlayers[id] = {
         ...player,
-        unlockedTechs: player.unlockedTechs ?? {},
+        unlockedTechs: rawTechs,
+      };
+    }
+
+    const normalizedTiles = { ...candidate.tiles };
+    for (const [key, tile] of Object.entries(normalizedTiles)) {
+      const legacyTile = tile as typeof tile & { hasMine?: boolean };
+      if (legacyTile.hasMine && !tile.improvement) {
+        const { hasMine: _unused, ...rest } = legacyTile;
+        normalizedTiles[key] = { ...rest, improvement: 'mine' };
+      }
+    }
+
+    const normalizedCities = { ...candidate.cities };
+    for (const [id, city] of Object.entries(normalizedCities)) {
+      normalizedCities[id] = {
+        ...city,
+        hasWorkshop: city.hasWorkshop ?? false,
+        hasWall: city.hasWall ?? false,
+        borderRadius: city.borderRadius ?? 1,
+        parks: city.parks ?? 0,
+        pendingRewards: Array.isArray(city.pendingRewards) ? city.pendingRewards : [],
       };
     }
 
     const normalizedUnits = { ...candidate.units };
     for (const [id, unit] of Object.entries(normalizedUnits)) {
-      const fallbackCity = Object.values(candidate.cities).find(
+      const fallbackCity = Object.values(normalizedCities).find(
         (c) => c.ownerId === unit.ownerId,
       );
       normalizedUnits[id] = {
         ...unit,
         homeCityId: unit.homeCityId ?? fallbackCity?.id ?? 'city-1',
         range: unit.range ?? UNIT_STATS[unit.type]?.range ?? 1,
+        kills: unit.kills ?? 0,
+        isVeteran: unit.isVeteran ?? false,
       };
     }
 
@@ -65,6 +93,8 @@ export function deserializeGameState(json: string): DeserializeResult {
       mode: candidate.mode ?? 'vs-ai',
       winnerId: candidate.winnerId ?? null,
       players: normalizedPlayers,
+      tiles: normalizedTiles,
+      cities: normalizedCities,
       units: normalizedUnits,
     };
 

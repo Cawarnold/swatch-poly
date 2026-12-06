@@ -89,6 +89,63 @@ export function CityMesh({
         </group>
       )}
 
+      {/* Workshop chimney accent */}
+      {city.hasWorkshop && (
+        <mesh position={[-0.27, 0.28, -0.02]} castShadow>
+          <cylinderGeometry args={[0.04, 0.055, 0.36, 6]} />
+          <meshStandardMaterial color="#78716c" flatShading roughness={0.9} />
+        </mesh>
+      )}
+
+      {/* Park tree accent */}
+      {city.parks > 0 && (
+        <group position={[0.24, 0.06, 0.02]}>
+          <mesh position={[0, 0.08, 0]} castShadow>
+            <cylinderGeometry args={[0.025, 0.03, 0.14, 5]} />
+            <meshStandardMaterial color="#713f12" flatShading />
+          </mesh>
+          <mesh position={[0, 0.2, 0]} castShadow>
+            <dodecahedronGeometry args={[0.1, 0]} />
+            <meshStandardMaterial color="#22c55e" flatShading roughness={0.8} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Low-poly stone perimeter battlements when City Wall is built */}
+      {city.hasWall && (
+        <group position={[0, 0.06, 0]}>
+          {/* 4 wall sides */}
+          <mesh position={[0, 0.08, -0.4]} castShadow receiveShadow>
+            <boxGeometry args={[0.82, 0.16, 0.06]} />
+            <meshStandardMaterial color="#a8a29e" flatShading roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.08, 0.4]} castShadow receiveShadow>
+            <boxGeometry args={[0.82, 0.16, 0.06]} />
+            <meshStandardMaterial color="#a8a29e" flatShading roughness={0.9} />
+          </mesh>
+          <mesh position={[-0.4, 0.08, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.06, 0.16, 0.82]} />
+            <meshStandardMaterial color="#a8a29e" flatShading roughness={0.9} />
+          </mesh>
+          <mesh position={[0.4, 0.08, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.06, 0.16, 0.82]} />
+            <meshStandardMaterial color="#a8a29e" flatShading roughness={0.9} />
+          </mesh>
+          {/* 4 corner crenellation posts */}
+          {[
+            [-0.4, -0.4],
+            [0.4, -0.4],
+            [-0.4, 0.4],
+            [0.4, 0.4],
+          ].map(([cx, cz], idx) => (
+            <mesh key={idx} position={[cx, 0.12, cz]} castShadow>
+              <boxGeometry args={[0.11, 0.24, 0.11]} />
+              <meshStandardMaterial color="#d6d3d1" flatShading roughness={0.85} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
       {/* Capital banner */}
       {city.isCapital && (
         <group position={[0.04, 0.06, 0.24]}>
