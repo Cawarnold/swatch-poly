@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { City } from '../../types/game';
 import { SpriteBadge } from './SpriteBadge';
@@ -13,7 +14,7 @@ interface CityMeshProps {
   onClick: (x: number, z: number) => void;
 }
 
-export function CityMesh({
+export const CityMesh = memo(function CityMesh({
   city,
   color,
   nextLevelPop,
@@ -178,4 +179,4 @@ export function CityMesh({
       />
     </group>
   );
-}
+});

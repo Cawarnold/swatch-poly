@@ -1,47 +1,39 @@
 import { useMemo } from 'react';
-import { getPopulationForNextLevel } from '../../logic/cities';
-import { getDefenseBonus } from '../../logic/combat';
-import { tileKey } from '../../logic/coords';
-import {
-  getCityUnitCapacity,
-  getCityUnitCount,
-  isResourceVisibleToPlayer,
-} from '../../logic/queries';
+import { selectBoardProjection } from '../../store/selectors';
 import { useGameStore } from '../../store/useGameStore';
 import { CityMesh } from './CityMesh';
-import { TileMesh, type BorderEdges } from './TileMesh';
+import { HoverHighlight } from './HoverHighlight';
+import { CloudLayer } from './props/TerrainProps';
+import { TileMesh } from './TileMesh';
 import { UnitMesh } from './UnitMesh';
 
 export function Board() {
   const game = useGameStore((s) => s.game);
-  const ui = useGameStore((s) => s.ui);
+  const viewingPlayerId = useGameStore((s) => s.ui.viewingPlayerId);
+  const selectedUnitId = useGameStore((s) => s.ui.selectedUnitId);
+  const selectedCityId = useGameStore((s) => s.ui.selectedCityId);
+  const selectedTileKey = useGameStore((s) => s.ui.selectedTileKey);
+  const validMoveKeys = useGameStore((s) => s.ui.validMoveKeys);
+  const validAttackKeys = useGameStore((s) => s.ui.validAttackKeys);
   const clickTile = useGameStore((s) => s.clickTile);
   const setHoveredTile = useGameStore((s) => s.setHoveredTile);
 
   const boardCenter = (game.mapSize - 1) / 2;
-  const viewingPlayer = game.players[ui.viewingPlayerId];
+  const viewingPlayer = game.players[viewingPlayerId];
   const explored = viewingPlayer.exploredTiles;
 
-  const validMoveSet = useMemo(() => new Set(ui.validMoveKeys), [ui.validMoveKeys]);
-  const validAttackSet = useMemo(() => new Set(ui.validAttackKeys), [ui.validAttackKeys]);
+  const validMoveSet = useMemo(() => new Set(validMoveKeys), [validMoveKeys]);
+  const validAttackSet = useMemo(() => new Set(validAttackKeys), [validAttackKeys]);
 
-  const cityCoordSet = useMemo(() => {
-    const set = new Set<string>();
-    for (const city of Object.values(game.cities)) {
-      set.add(tileKey(city.x, city.z));
-    }
-    return set;
-  }, [game.cities]);
+  const projection = useMemo(
+    () => selectBoardProjection(game, viewingPlayerId),
+    [game, viewingPlayerId],
+  );
 
-  const territoryOwnerByKey = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const [key, tile] of Object.entries(game.tiles)) {
-      if (!tile.territoryCityId) continue;
-      const city = game.cities[tile.territoryCityId];
-      if (city) map.set(key, city.ownerId);
-    }
-    return map;
-  }, [game.tiles, game.cities]);
+  const unexploredTiles = useMemo(
+    () => Object.entries(game.tiles).filter(([key]) => !explored[key]).map(([, tile]) => tile),
+    [game.tiles, explored],
+  );
 
   return (
     <group>
@@ -52,61 +44,46 @@ export function Board() {
       </mesh>
 
       {/* Grid Tiles */}
-      {Object.entries(game.tiles).map(([key, tile]) => {
-        const ownerId = territoryOwnerByKey.get(key);
-        const territoryColor = ownerId ? game.players[ownerId]?.color : undefined;
-        let borderEdges: BorderEdges | undefined;
-        if (ownerId) {
-          borderEdges = {
-            n: territoryOwnerByKey.get(tileKey(tile.x, tile.z - 1)) !== ownerId,
-            s: territoryOwnerByKey.get(tileKey(tile.x, tile.z + 1)) !== ownerId,
-            w: territoryOwnerByKey.get(tileKey(tile.x - 1, tile.z)) !== ownerId,
-            e: territoryOwnerByKey.get(tileKey(tile.x + 1, tile.z)) !== ownerId,
-          };
-        }
+      {Object.entries(game.tiles).map(([key, tile]) => (
+        <TileMesh
+          key={key}
+          tile={tile}
+          visibleResource={projection.visibleResourceByKey.get(key)}
+          tileKeyStr={key}
+          boardCenter={boardCenter}
+          isExplored={Boolean(explored[key])}
+          isSelected={selectedTileKey === key}
+          isValidMove={validMoveSet.has(key)}
+          isValidAttack={validAttackSet.has(key)}
+          hasCity={projection.cityCoordSet.has(key)}
+          territoryColor={projection.territoryColorByKey.get(key)}
+          borderEdges={projection.borderEdgesByKey.get(key)}
+          onClick={clickTile}
+          onHover={setHoveredTile}
+        />
+      ))}
 
-        const visibleResource =
-          tile.resource &&
-          isResourceVisibleToPlayer(game, ui.viewingPlayerId, tile.resource)
-            ? tile.resource
-            : undefined;
+      {/* Unified cloud cover layer (single useFrame & shared geometries) */}
+      <CloudLayer unexploredTiles={unexploredTiles} boardCenter={boardCenter} />
 
-        return (
-          <TileMesh
-            key={key}
-            tile={tile}
-            visibleResource={visibleResource}
-            tileKeyStr={key}
-            boardCenter={boardCenter}
-            isExplored={Boolean(explored[key])}
-            isHovered={ui.hoveredTileKey === key}
-            isSelected={ui.selectedTileKey === key}
-            isValidMove={validMoveSet.has(key)}
-            isValidAttack={validAttackSet.has(key)}
-            hasCity={cityCoordSet.has(key)}
-            territoryColor={territoryColor}
-            borderEdges={borderEdges}
-            onClick={clickTile}
-            onHover={setHoveredTile}
-          />
-        );
-      })}
+      {/* Isolated pointer hover ring (no Board re-renders on hover) */}
+      <HoverHighlight />
 
       {/* Cities (only shown on explored tiles) */}
       {Object.values(game.cities).map((city) => {
-        const key = tileKey(city.x, city.z);
-        if (!explored[key]) return null;
+        const meta = projection.cityMetaById.get(city.id);
+        if (!meta || !explored[meta.tileKeyStr]) return null;
         const owner = game.players[city.ownerId];
         return (
           <CityMesh
             key={city.id}
             city={city}
             color={owner?.color ?? '#2563eb'}
-            nextLevelPop={getPopulationForNextLevel(city.level)}
-            unitCount={getCityUnitCount(game, city.id)}
-            unitCapacity={getCityUnitCapacity(city)}
+            nextLevelPop={meta.nextLevelPop}
+            unitCount={meta.unitCount}
+            unitCapacity={meta.unitCapacity}
             boardCenter={boardCenter}
-            isSelected={ui.selectedCityId === city.id}
+            isSelected={selectedCityId === city.id}
             onClick={clickTile}
           />
         );
@@ -114,25 +91,23 @@ export function Board() {
 
       {/* Units (only shown on explored tiles) */}
       {Object.values(game.units).map((unit) => {
-        const key = tileKey(unit.x, unit.z);
-        if (!explored[key]) return null;
+        const meta = projection.unitMetaById.get(unit.id);
+        if (!meta || !explored[meta.tileKeyStr]) return null;
         const owner = game.players[unit.ownerId];
-        const tile = game.tiles[key];
-        const defenseBonus = getDefenseBonus(game, unit);
         return (
           <UnitMesh
             key={unit.id}
             unit={unit}
-            tileKeyStr={key}
+            tileKeyStr={meta.tileKeyStr}
             color={owner?.color ?? '#2563eb'}
             boardCenter={boardCenter}
-            isSelected={ui.selectedUnitId === unit.id}
-            isAttackTarget={validAttackSet.has(key)}
-            isOnCity={cityCoordSet.has(key)}
-            isOnWater={tile?.terrain === 'water'}
-            isOnOcean={tile?.terrain === 'ocean'}
-            isOnMountain={tile?.terrain === 'mountain'}
-            hasDefenseBonus={defenseBonus > 1}
+            isSelected={selectedUnitId === unit.id}
+            isAttackTarget={validAttackSet.has(meta.tileKeyStr)}
+            isOnCity={meta.isOnCity}
+            isOnWater={meta.terrain === 'water'}
+            isOnOcean={meta.terrain === 'ocean'}
+            isOnMountain={meta.terrain === 'mountain'}
+            hasDefenseBonus={meta.hasDefenseBonus}
             isOwnedByActivePlayer={unit.ownerId === game.activePlayerId}
             onClick={clickTile}
             onHover={setHoveredTile}

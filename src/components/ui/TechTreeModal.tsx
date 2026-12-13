@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { TECH_IDS, TECH_TREE } from '../../config/constants';
+import { selectTechChecks } from '../../store/selectors';
 import { useGameStore } from '../../store/useGameStore';
 import type { TechId } from '../../types/game';
 
@@ -85,18 +86,24 @@ const TECH_LAYOUT: Record<TechId, NodeLayout> = (() => {
 export function TechTreeModal() {
   const isOpen = useGameStore((s) => s.ui.isTechTreeOpen);
   const game = useGameStore((s) => s.game);
-  const ui = useGameStore((s) => s.ui);
+  const viewingPlayerId = useGameStore((s) => s.ui.viewingPlayerId);
+  const isAiThinking = useGameStore((s) => s.ui.isAiThinking);
   const setTechTreeOpen = useGameStore((s) => s.setTechTreeOpen);
   const researchTech = useGameStore((s) => s.researchTech);
 
   const [focusedTechId, setFocusedTechId] = useState<TechId>('climbing');
 
-  if (!isOpen) return null;
+  const techChecks = useMemo(
+    () => (isOpen ? selectTechChecks(game, viewingPlayerId) : null),
+    [isOpen, game, viewingPlayerId],
+  );
 
-  const viewingPlayer = game.players[ui.viewingPlayerId];
+  if (!isOpen || !techChecks) return null;
+
+  const viewingPlayer = game.players[viewingPlayerId];
   const unlockedCount = Object.keys(viewingPlayer.unlockedTechs).length;
   const activeDef = TECH_TREE[focusedTechId];
-  const activeCheck = ui.techChecks[focusedTechId];
+  const activeCheck = techChecks[focusedTechId];
   const hasLiteracy = Boolean(viewingPlayer.unlockedTechs.philosophy);
 
   return (
@@ -173,7 +180,7 @@ export function TechTreeModal() {
               const def = TECH_TREE[techId];
               const to = TECH_LAYOUT[techId];
               const from = def.prereq ? TECH_LAYOUT[def.prereq] : CENTER_NODE;
-              const check = ui.techChecks[techId];
+              const check = techChecks[techId];
               const unlocked = Boolean(check.alreadyUnlocked);
               const stroke = unlocked
                 ? '#34d399'
@@ -219,7 +226,7 @@ export function TechTreeModal() {
           {TECH_IDS.map((techId) => {
             const def = TECH_TREE[techId];
             const pos = TECH_LAYOUT[techId];
-            const check = ui.techChecks[techId];
+            const check = techChecks[techId];
             const unlocked = Boolean(check.alreadyUnlocked);
             const isFocused = focusedTechId === techId;
 
@@ -284,10 +291,10 @@ export function TechTreeModal() {
               )}
               <button
                 type="button"
-                disabled={!activeCheck.ok || ui.isAiThinking}
+                disabled={!activeCheck.ok || isAiThinking}
                 onClick={() => researchTech(activeDef.id)}
                 className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
-                  activeCheck.ok && !ui.isAiThinking
+                  activeCheck.ok && !isAiThinking
                     ? 'cursor-pointer bg-sky-400 text-slate-950 shadow-md hover:bg-sky-300 active:scale-95'
                     : 'cursor-not-allowed bg-slate-700 text-slate-400'
                 }`}
