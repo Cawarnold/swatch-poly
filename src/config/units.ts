@@ -212,3 +212,4 @@ export const UNIT_STATS: Record<UnitType, UnitStats> = {
     trainable: false,
   },
 };
+

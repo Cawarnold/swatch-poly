@@ -183,3 +183,4 @@ export function ImprovementProp({
       return null; // Mine renders directly inside MountainProp
   }
 }
+

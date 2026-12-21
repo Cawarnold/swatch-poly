@@ -244,3 +244,4 @@ export const TECH_TREE: Record<TechId, TechDefinition> = {
     description: 'Unlocks 1.5× defense bonus on Water & Ocean + Water Temples.',
   },
 };
+

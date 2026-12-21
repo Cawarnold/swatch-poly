@@ -123,3 +123,4 @@ export function StarfishProp() {
     </group>
   );
 }
+

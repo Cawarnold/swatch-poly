@@ -81,3 +81,4 @@ export function TilePanel({ tile }: { tile: Tile }) {
     </>
   );
 }
+

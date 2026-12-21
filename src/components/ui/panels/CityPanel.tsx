@@ -99,3 +99,4 @@ export function CityPanel({ city }: { city: City }) {
     </>
   );
 }
+

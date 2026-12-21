@@ -37,3 +37,4 @@ export function exportGameJson(game: GameState): string {
 export function importGameJson(json: string): DeserializeResult {
   return deserializeGameState(json);
 }
+
