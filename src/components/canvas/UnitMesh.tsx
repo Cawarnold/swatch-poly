@@ -1,6 +1,7 @@
 import { memo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import type { Group } from 'three';
+import type { Group, Mesh } from 'three';
+import type { UnitReadiness } from '../../store/selectors';
 import type { Unit } from '../../types/game';
 import { ShipHull } from './props/ShipHull';
 import { UnitFigure } from './props/UnitFigure';
@@ -18,7 +19,8 @@ interface UnitMeshProps {
   isOnOcean?: boolean;
   isOnMountain: boolean;
   hasDefenseBonus: boolean;
-  isOwnedByActivePlayer: boolean;
+  canCapture?: boolean;
+  readiness: UnitReadiness;
   onClick: (x: number, z: number) => void;
   onHover: (key: string | null) => void;
 }
@@ -35,12 +37,15 @@ export const UnitMesh = memo(function UnitMesh({
   isOnOcean = false,
   isOnMountain,
   hasDefenseBonus,
-  isOwnedByActivePlayer,
+  canCapture = false,
+  readiness,
   onClick,
   onHover,
 }: UnitMeshProps) {
   const rootRef = useRef<Group>(null);
   const figureRef = useRef<Group>(null);
+  const ringRef = useRef<Mesh>(null);
+  const captureBadgeRef = useRef<Group>(null);
 
   const isSea = isOnWater || isOnOcean || Boolean(unit.shipType);
   const offsetX = isOnCity ? 0.14 : isOnMountain ? 0.12 : 0;
@@ -52,8 +57,13 @@ export const UnitMesh = memo(function UnitMesh({
   // Initial position captured once so subsequent tile changes glide smoothly
   const initialPos = useRef<[number, number, number]>([targetX, targetY, targetZ]);
 
-  const isExhausted = isOwnedByActivePlayer && unit.hasMoved && unit.hasAttacked;
-  const canStillAct = isOwnedByActivePlayer && (!unit.hasMoved || !unit.hasAttacked);
+  const isExhausted = readiness === 'done';
+  const isActionReady = readiness === 'action-ready';
+  const isMoveReady = readiness === 'ready';
+  const canStillAct = isMoveReady || isActionReady;
+
+  const hpBadgeY = unit.type === 'giant' ? 1.02 : 0.76;
+  const captureBadgeY = unit.type === 'giant' ? 1.24 : 0.98;
 
   useFrame(({ clock }, delta) => {
     if (rootRef.current) {
@@ -77,6 +87,20 @@ export const UnitMesh = memo(function UnitMesh({
         figureRef.current.position.y = 0;
       }
     }
+
+    if (ringRef.current) {
+      if (isActionReady && !isSelected && !isAttackTarget) {
+        const pulse = 1 + Math.sin(clock.elapsedTime * 6) * 0.12;
+        ringRef.current.scale.set(pulse, pulse, 1);
+      } else {
+        ringRef.current.scale.set(1, 1, 1);
+      }
+    }
+
+    if (captureBadgeRef.current) {
+      captureBadgeRef.current.position.y =
+        captureBadgeY + Math.sin(clock.elapsedTime * 5.5) * 0.04;
+    }
   });
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
@@ -98,6 +122,16 @@ export const UnitMesh = memo(function UnitMesh({
   const bodyColor = isExhausted ? '#64748b' : color;
   const crestColor = isExhausted ? '#94a3b8' : '#fde047';
 
+  const ringColor = isAttackTarget
+    ? '#ef4444'
+    : isSelected
+      ? '#38bdf8'
+      : isActionReady
+        ? '#fb923c'
+        : isMoveReady
+          ? '#f8fafc'
+          : '#475569';
+
   return (
     <group
       ref={rootRef}
@@ -106,21 +140,19 @@ export const UnitMesh = memo(function UnitMesh({
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
     >
-      {/* Selection / readiness / attack-target ring */}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.2, 0.26, 24]} />
+      {/* Color-coded readiness / selection / attack-target ground ring */}
+      <mesh ref={ringRef} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[isActionReady ? 0.21 : 0.2, isActionReady ? 0.29 : 0.26, 24]} />
         <meshBasicMaterial
-          color={
-            isAttackTarget
-              ? '#ef4444'
-              : isSelected
-                ? '#38bdf8'
-                : canStillAct
-                  ? '#f8fafc'
-                  : '#475569'
-          }
+          color={ringColor}
           transparent
-          opacity={isSelected || isAttackTarget ? 1 : canStillAct ? 0.85 : 0.45}
+          opacity={
+            isSelected || isAttackTarget || isActionReady
+              ? 1
+              : canStillAct
+                ? 0.88
+                : 0.4
+          }
         />
       </mesh>
 
@@ -142,9 +174,9 @@ export const UnitMesh = memo(function UnitMesh({
         </group>
       </group>
 
-      {/* Compact HP badge (shield-shaped when unit has terrain/city defense bonus) */}
+      {/* Compact half-size HP badge (shield-shaped when unit has defense bonus) */}
       <SpriteBadge
-        position={[0, unit.type === 'giant' ? 1.15 : 0.88, 0]}
+        position={[0, hpBadgeY, 0]}
         text={unit.isVeteran ? `★${unit.hp}` : String(unit.hp)}
         shape={hasDefenseBonus ? 'shield' : 'pill'}
         bgColor={
@@ -159,11 +191,27 @@ export const UnitMesh = memo(function UnitMesh({
                 ? '#e2e8f0'
                 : isExhausted
                   ? 'rgba(148, 163, 184, 0.5)'
-                  : 'rgba(255, 255, 255, 0.5)'
+                  : 'rgba(255, 255, 255, 0.55)'
         }
         textColor={unit.isVeteran ? '#fef08a' : isExhausted ? '#cbd5e1' : '#ffffff'}
+        scale={0.54}
         compact
       />
+
+      {/* Floating exclamation badge when unit can capture a village or city */}
+      {canCapture && (
+        <group ref={captureBadgeRef} position={[0, captureBadgeY, 0]}>
+          <SpriteBadge
+            position={[0, 0, 0]}
+            text="!"
+            bgColor="#f59e0b"
+            borderColor="#fef08a"
+            textColor="#0f172a"
+            scale={0.62}
+            compact
+          />
+        </group>
+      )}
     </group>
   );
 });

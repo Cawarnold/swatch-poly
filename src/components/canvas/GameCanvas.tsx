@@ -1,13 +1,164 @@
+import { useEffect, useRef } from 'react';
 import { OrbitControls } from '@react-three/drei';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { useCameraStore } from '../../store/useCameraStore';
 import { useGameStore } from '../../store/useGameStore';
 import { Board } from './Board';
+
+const OFFSET_VEC = new THREE.Vector3();
+const SPHERICAL = new THREE.Spherical();
+
+const MOUSE_BUTTONS = {
+  LEFT: THREE.MOUSE.PAN,
+  MIDDLE: THREE.MOUSE.DOLLY,
+  RIGHT: THREE.MOUSE.ROTATE,
+};
+
+const TOUCH_GESTURES = {
+  ONE: THREE.TOUCH.PAN,
+  TWO: THREE.TOUCH.DOLLY_ROTATE,
+};
+
+function CameraController() {
+  const controlsRef = useRef<OrbitControlsImpl>(null);
+  const { camera } = useThree();
+  const mapSize = useGameStore((s) => s.game.mapSize);
+  const panLimit = mapSize / 2;
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const onUserStart = () => {
+      useCameraStore.getState().clearTargets();
+    };
+    controls.addEventListener('start', onUserStart);
+    return () => {
+      controls.removeEventListener('start', onUserStart);
+    };
+  }, []);
+
+  useFrame((_, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    const camStore = useCameraStore.getState();
+    const lerpFactor = Math.min(1, delta * 9);
+    let modified = false;
+
+    // Smoothly animate focus target when Re-center is requested
+    if (camStore.targetFocusXZ !== null) {
+      const [goalX, goalZ] = camStore.targetFocusXZ;
+      const dx = goalX - controls.target.x;
+      const dz = goalZ - controls.target.z;
+      if (Math.hypot(dx, dz) < 0.03) {
+        camera.position.x += dx;
+        camera.position.z += dz;
+        controls.target.x = goalX;
+        controls.target.z = goalZ;
+        useCameraStore.setState({ targetFocusXZ: null });
+      } else {
+        const stepX = dx * lerpFactor;
+        const stepZ = dz * lerpFactor;
+        controls.target.x += stepX;
+        controls.target.z += stepZ;
+        camera.position.x += stepX;
+        camera.position.z += stepZ;
+      }
+      modified = true;
+    }
+
+    // Keep pan focus strictly on the ground plane and clamped to the island footprint
+    const clampedX = Math.max(-panLimit, Math.min(panLimit, controls.target.x));
+    const clampedZ = Math.max(-panLimit, Math.min(panLimit, controls.target.z));
+    if (
+      clampedX !== controls.target.x ||
+      clampedZ !== controls.target.z ||
+      controls.target.y !== 0
+    ) {
+      camera.position.x += clampedX - controls.target.x;
+      camera.position.y += 0 - controls.target.y;
+      camera.position.z += clampedZ - controls.target.z;
+      controls.target.set(clampedX, 0, clampedZ);
+      modified = true;
+    }
+
+    OFFSET_VEC.copy(camera.position).sub(controls.target);
+    SPHERICAL.setFromVector3(OFFSET_VEC);
+
+    if (camStore.targetDistance !== null) {
+      const diff = camStore.targetDistance - SPHERICAL.radius;
+      if (Math.abs(diff) < 0.05) {
+        SPHERICAL.radius = camStore.targetDistance;
+        useCameraStore.setState({ targetDistance: null });
+      } else {
+        SPHERICAL.radius += diff * lerpFactor;
+      }
+      modified = true;
+    }
+
+    if (camStore.targetAzimuthRad !== null) {
+      const rawDiff = camStore.targetAzimuthRad - SPHERICAL.theta;
+      const shortestDiff = Math.atan2(Math.sin(rawDiff), Math.cos(rawDiff));
+      if (Math.abs(shortestDiff) < 0.01) {
+        SPHERICAL.theta = camStore.targetAzimuthRad;
+        useCameraStore.setState({ targetAzimuthRad: null });
+      } else {
+        SPHERICAL.theta += shortestDiff * lerpFactor;
+      }
+      modified = true;
+    }
+
+    if (camStore.targetPolarRad !== null) {
+      const diff = camStore.targetPolarRad - SPHERICAL.phi;
+      if (Math.abs(diff) < 0.01) {
+        SPHERICAL.phi = camStore.targetPolarRad;
+        useCameraStore.setState({ targetPolarRad: null });
+      } else {
+        SPHERICAL.phi += diff * lerpFactor;
+      }
+      modified = true;
+    }
+
+    if (modified) {
+      OFFSET_VEC.setFromSpherical(SPHERICAL);
+      camera.position.copy(controls.target).add(OFFSET_VEC);
+      controls.update();
+    }
+
+    camStore.syncFromOrbit(
+      SPHERICAL.theta,
+      SPHERICAL.radius,
+      controls.target.x,
+      controls.target.z,
+    );
+  });
+
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      makeDefault
+      enableDamping
+      dampingFactor={0.08}
+      screenSpacePanning={false}
+      panSpeed={1.1}
+      mouseButtons={MOUSE_BUTTONS}
+      touches={TOUCH_GESTURES}
+      minDistance={7}
+      maxDistance={28}
+      minPolarAngle={Math.PI / 6}
+      maxPolarAngle={Math.PI / 2.6}
+      target={[0, 0, 0]}
+    />
+  );
+}
 
 export function GameCanvas() {
   const clearSelection = useGameStore((s) => s.clearSelection);
 
   return (
-    <div className="h-full w-full">
+    <div className="h-full w-full touch-none select-none">
       <Canvas
         shadows
         dpr={[1, 2]}
@@ -32,17 +183,7 @@ export function GameCanvas() {
         />
 
         <Board />
-
-        <OrbitControls
-          makeDefault
-          enableDamping
-          dampingFactor={0.08}
-          minDistance={7}
-          maxDistance={28}
-          minPolarAngle={Math.PI / 6}
-          maxPolarAngle={Math.PI / 2.6}
-          target={[0, 0, 0]}
-        />
+        <CameraController />
       </Canvas>
     </div>
   );

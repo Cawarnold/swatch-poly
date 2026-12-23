@@ -3,6 +3,7 @@ import { TECH_IDS, TECH_TREE } from '../../config/constants';
 import { selectTechChecks } from '../../store/selectors';
 import { useGameStore } from '../../store/useGameStore';
 import type { TechId } from '../../types/game';
+import { TechIcon } from './TechIcon';
 
 interface NodeLayout {
   x: number; // percentage 0..100
@@ -139,8 +140,9 @@ export function TechTreeModal() {
           </div>
         </div>
 
-        {/* Full 25-Node Radial Tree Canvas */}
-        <div className="relative mt-3 h-[490px] w-full overflow-hidden rounded-2xl border border-white/10 bg-slate-950/80">
+        {/* Full 25-Node Radial Tree Canvas (horizontally scrollable on narrow mobile screens) */}
+        <div className="mt-3 w-full overflow-x-auto rounded-2xl border border-white/10 bg-slate-950/80">
+          <div className="relative h-[470px] min-w-[640px] w-full sm:h-[520px]">
           {/* Subtle concentric tier rings */}
           <svg
             className="pointer-events-none absolute inset-0 h-full w-full"
@@ -236,7 +238,7 @@ export function TechTreeModal() {
                 type="button"
                 onClick={() => setFocusedTechId(techId)}
                 style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                className={`absolute flex w-[78px] -translate-x-1/2 -translate-y-1/2 cursor-pointer flex-col items-center rounded-xl border px-1 py-1 text-center shadow-md transition ${
+                className={`absolute flex w-[80px] -translate-x-1/2 -translate-y-1/2 cursor-pointer flex-col items-center rounded-xl border px-1 py-1 text-center shadow-md transition ${
                   unlocked
                     ? 'border-emerald-400 bg-emerald-950/90 text-white'
                     : check.ok
@@ -244,11 +246,12 @@ export function TechTreeModal() {
                       : 'border-white/15 bg-slate-900/90 text-slate-300 hover:border-white/30'
                 } ${isFocused ? 'z-10 ring-2 ring-amber-300 ring-offset-1 ring-offset-slate-950' : ''}`}
               >
-                <span className="text-[10px] font-extrabold leading-tight truncate w-full">
+                <TechIcon techId={techId} className="mb-0.5 h-3.5 w-3.5 shrink-0" />
+                <span className="w-full truncate text-[9.5px] font-extrabold leading-tight">
                   {def.name}
                 </span>
                 <span
-                  className={`text-[9px] font-bold ${
+                  className={`text-[8.5px] font-bold ${
                     unlocked
                       ? 'text-emerald-300'
                       : check.ok
@@ -261,23 +264,29 @@ export function TechTreeModal() {
               </button>
             );
           })}
+          </div>
         </div>
 
         {/* Selected Node Details & Action Bar */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-slate-800/75 px-4 py-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-extrabold">{activeDef.name}</span>
-              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-                Tier {activeDef.tier}
-              </span>
-              {activeDef.prereq && (
-                <span className="text-[11px] text-slate-400">
-                  from {TECH_TREE[activeDef.prereq].name}
-                </span>
-              )}
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-900/90">
+              <TechIcon techId={activeDef.id} className="h-6 w-6" />
             </div>
-            <p className="mt-0.5 text-xs text-slate-300">{activeDef.description}</p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-extrabold">{activeDef.name}</span>
+                <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                  Tier {activeDef.tier}
+                </span>
+                {activeDef.prereq && (
+                  <span className="text-[11px] text-slate-400">
+                    from {TECH_TREE[activeDef.prereq].name}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-slate-300">{activeDef.description}</p>
+            </div>
           </div>
 
           {activeCheck.alreadyUnlocked ? (

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { GameCanvas } from './components/canvas/GameCanvas';
 import { ActionBar } from './components/ui/ActionBar';
+import { CameraControls } from './components/ui/CameraControls';
 import { CityRewardModal } from './components/ui/CityRewardModal';
 import { EndTurnButton } from './components/ui/EndTurnButton';
 import { MatchOverlay } from './components/ui/MatchOverlay';
@@ -42,6 +43,7 @@ export default function App() {
     <main className="relative h-screen w-screen overflow-hidden bg-sky-950">
       <GameCanvas />
       <TopBar />
+      <CameraControls />
       <ActionBar />
       <EndTurnButton />
       <CityRewardModal />

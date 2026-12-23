@@ -125,69 +125,47 @@ export function MountainProp({
   hasOre: boolean;
   hasMine: boolean;
 }) {
-  const rotY = ((seed % 4) * Math.PI) / 2;
+  // Subtle discrete 60° symmetry rotation so hex mountains feel natural
+  const rotY = ((seed % 6) * Math.PI) / 3;
+  // 3 alternating flat faces of a 6-sided cone (face normals sit at 30°, 150°, 270°)
+  const oreFaceAngles = [Math.PI / 6, (5 * Math.PI) / 6, (3 * Math.PI) / 2];
+
   return (
     <group position={[0, 0.24, 0]}>
-      {/* Main peak nudged slightly back-left so units stand comfortably ~1/3 up the front slope */}
-      <group position={[-0.08, 0, -0.08]} rotation={[0, rotY, 0]}>
-        <mesh position={[0, 0.32, 0]} castShadow receiveShadow>
-          <coneGeometry args={[0.33, 0.64, 5]} />
+      {/* Hexagonal (6-sided) mountain peak with snow cap */}
+      <group rotation={[0, rotY, 0]}>
+        <mesh position={[0, 0.34, 0]} castShadow receiveShadow>
+          <coneGeometry args={[0.42, 0.68, 6]} />
           <meshStandardMaterial color={TERRAIN_COLORS.mountain.top} flatShading roughness={0.9} />
         </mesh>
-        <mesh position={[0, 0.54, 0]} castShadow>
-          <coneGeometry args={[0.125, 0.23, 5]} />
+        <mesh position={[0, 0.56, 0]} castShadow>
+          <coneGeometry args={[0.16, 0.25, 6]} />
           <meshStandardMaterial color={TERRAIN_COLORS.mountain.accent} flatShading roughness={0.7} />
         </mesh>
+
+        {/* Three metal/gold ore bars sticking directly out of 3 alternating hex faces */}
+        {hasOre &&
+          !hasMine &&
+          oreFaceAngles.map((angle, idx) => (
+            <group key={idx} rotation={[0, angle, 0]}>
+              <mesh position={[0, 0.23, 0.25]} rotation={[0.35, 0, 0]} castShadow>
+                <boxGeometry args={[0.08, 0.055, 0.17]} />
+                <meshStandardMaterial
+                  color={idx === 1 ? '#fcd34d' : '#fbbf24'}
+                  emissive="#b45309"
+                  emissiveIntensity={0.35}
+                  metalness={0.65}
+                  roughness={0.25}
+                  flatShading
+                />
+              </mesh>
+            </group>
+          ))}
       </group>
 
-      {/* Rocky front-right ledge (~1/3 up the mountain) where units stand */}
-      <mesh position={[0.12, 0.12, 0.12]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.24, 0.3, 0.24, 6]} />
-        <meshStandardMaterial color="#78828a" flatShading roughness={0.92} />
-      </mesh>
-
-      {/* Gleaming small gold bar ingots embedded visibly in unmined Ore mountains */}
-      {hasOre && !hasMine && (
-        <group position={[0.04, 0.24, 0.12]}>
-          <mesh position={[-0.14, 0.04, 0.08]} rotation={[0.18, 0.45, -0.2]} castShadow>
-            <boxGeometry args={[0.13, 0.055, 0.065]} />
-            <meshStandardMaterial
-              color="#fbbf24"
-              emissive="#b45309"
-              emissiveIntensity={0.35}
-              metalness={0.65}
-              roughness={0.25}
-              flatShading
-            />
-          </mesh>
-          <mesh position={[0.09, 0.02, 0.1]} rotation={[-0.12, -0.55, 0.15]} castShadow>
-            <boxGeometry args={[0.12, 0.05, 0.06]} />
-            <meshStandardMaterial
-              color="#fcd34d"
-              emissive="#b45309"
-              emissiveIntensity={0.35}
-              metalness={0.65}
-              roughness={0.25}
-              flatShading
-            />
-          </mesh>
-          <mesh position={[-0.03, 0.12, -0.04]} rotation={[0.25, 0.2, 0.18]} castShadow>
-            <boxGeometry args={[0.11, 0.05, 0.058]} />
-            <meshStandardMaterial
-              color="#f59e0b"
-              emissive="#92400e"
-              emissiveIntensity={0.35}
-              metalness={0.65}
-              roughness={0.25}
-              flatShading
-            />
-          </mesh>
-        </group>
-      )}
-
-      {/* Built Mine: timber portal, dark tunnel & ore cart on mountain face */}
+      {/* Built Mine: timber portal, dark tunnel & ore cart set into the mountain face */}
       {hasMine && (
-        <group position={[-0.18, 0.1, 0.22]} rotation={[0, 0.35, 0]}>
+        <group position={[0, 0.04, 0.32]} rotation={[0, 0, 0]}>
           <mesh position={[0, 0.08, 0]}>
             <boxGeometry args={[0.14, 0.16, 0.09]} />
             <meshStandardMaterial color="#0f172a" roughness={0.95} />
@@ -204,11 +182,11 @@ export function MountainProp({
             <boxGeometry args={[0.21, 0.04, 0.06]} />
             <meshStandardMaterial color="#92400e" flatShading roughness={0.85} />
           </mesh>
-          <mesh position={[0.02, 0.04, 0.14]} castShadow>
+          <mesh position={[0.02, 0.04, 0.13]} castShadow>
             <boxGeometry args={[0.1, 0.07, 0.1]} />
             <meshStandardMaterial color="#475569" metalness={0.3} roughness={0.6} />
           </mesh>
-          <mesh position={[0.02, 0.09, 0.14]}>
+          <mesh position={[0.02, 0.09, 0.13]}>
             <octahedronGeometry args={[0.045, 0]} />
             <meshStandardMaterial color="#fbbf24" metalness={0.5} roughness={0.3} flatShading />
           </mesh>

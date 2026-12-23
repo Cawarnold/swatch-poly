@@ -53,6 +53,7 @@ export function Board() {
           boardCenter={boardCenter}
           isExplored={Boolean(explored[key])}
           isSelected={selectedTileKey === key}
+          isActionable={projection.actionableTileKeys.has(key)}
           isValidMove={validMoveSet.has(key)}
           isValidAttack={validAttackSet.has(key)}
           hasCity={projection.cityCoordSet.has(key)}
@@ -108,7 +109,8 @@ export function Board() {
             isOnOcean={meta.terrain === 'ocean'}
             isOnMountain={meta.terrain === 'mountain'}
             hasDefenseBonus={meta.hasDefenseBonus}
-            isOwnedByActivePlayer={unit.ownerId === game.activePlayerId}
+            canCapture={meta.canCapture}
+            readiness={meta.readiness}
             onClick={clickTile}
             onHover={setHoveredTile}
           />

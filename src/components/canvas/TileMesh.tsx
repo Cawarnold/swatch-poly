@@ -25,6 +25,7 @@ interface TileMeshProps {
   boardCenter: number;
   isExplored: boolean;
   isSelected: boolean;
+  isActionable?: boolean;
   isValidMove: boolean;
   isValidAttack: boolean;
   hasCity: boolean;
@@ -48,6 +49,7 @@ export const TileMesh = memo(function TileMesh({
   boardCenter,
   isExplored,
   isSelected,
+  isActionable = false,
   isValidMove,
   isValidAttack,
   hasCity,
@@ -179,6 +181,20 @@ export const TileMesh = memo(function TileMesh({
             <ImprovementProp type={tile.improvement} isSea={isSea} />
           )}
         </>
+      )}
+
+      {/* Actionable tile highlight (harvestable resource or affordable city build) */}
+      {isExplored && isActionable && !isSelected && !isValidMove && !isValidAttack && (
+        <group position={[0, topY + 0.044, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.31, 0.39, 24]} />
+            <meshBasicMaterial color="#fde047" transparent opacity={0.85} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.31, 24]} />
+            <meshBasicMaterial color="#facc15" transparent opacity={0.16} />
+          </mesh>
+        </group>
       )}
 
       {/* Selected resource tile ring */}

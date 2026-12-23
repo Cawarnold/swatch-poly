@@ -17,7 +17,7 @@ import {
 } from '../logic/combat';
 import { parseTileKey, tileKey } from '../logic/coords';
 import { endTurn as resolveEndTurn, trainUnit } from '../logic/economy';
-import { applyTileAction, getAvailableTileActions } from '../logic/improvements';
+import { applyTileAction } from '../logic/improvements';
 import { createInitialGame } from '../logic/mapGen';
 import { moveUnit } from '../logic/movement';
 import { upgradeShip } from '../logic/naval';
@@ -25,7 +25,6 @@ import {
   getCityAt,
   getTile,
   getUnitAt,
-  isResourceVisibleToPlayer,
   isTileExplored,
 } from '../logic/queries';
 import { researchTech as applyResearchTech } from '../logic/tech';
@@ -249,11 +248,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         return;
       }
 
-      const hasVisibleResource = Boolean(
-        tile?.resource &&
-          isResourceVisibleToPlayer(game, ui.viewingPlayerId, tile.resource),
-      );
-      if (hasVisibleResource || getAvailableTileActions(game, x, z).length > 0) {
+      if (tile) {
         commit(game, { ...CLEAR_SELECTION, selectedTileKey: key });
         return;
       }
