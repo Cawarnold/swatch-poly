@@ -53,6 +53,8 @@
 ## Milestone 8: Monuments, Builder AI, PWA & Hardening *(Complete)*
 - [x] **Tasks & 6 Unique Monuments (`+3 Pop`):** *Gate of Power* (Killer), *Eye of God* (Explorer), *Altar of Peace* (Pacifist), *Grand Bazaar* (Network), *Emperor's Tomb* (Wealth), *Tower of Wisdom* (Genius) with 3D Monument sculptures & live `TasksModal`
 - [x] **Smarter Builder & Naval AI:** AI builds Monuments, Lumber Huts, synergy buildings, Ports, and Roads, and researches naval techs
-- [x] **Installable PWA:** `manifest.webmanifest`, `icon.svg` + `192×192` / `512×512` PNG app icons, mobile standalone meta tags, and production offline service worker (`sw.js`)
+- [x] **Mobile Gameplay & Autosave:** Port-to-Port sea-route connections (≤ 5 explored non-enemy shallow `water` tiles), Starfish revealed by `Sailing`, and automatic `localStorage` match autosave across phone lock/reopen
+- [x] **Installable PWA & GitHub Pages Deploy:** `manifest.webmanifest`, `icon.svg` + `192×192` / `512×512` PNG app icons, subpath-safe `sw.js` offline service worker, and `.github/workflows/deploy.yml` auto-deploy to HTTPS GitHub Pages
+- [x] **iOS Home Screen Safe-Area Layout & Tests:** `env(safe-area-inset-*)` + `100dvh` offsets across HUD & all 5 modals so the standalone Home Screen app clears the Dynamic Island & home indicator, verified in CI by `src/components/ui/__tests__/pwaSafeArea.test.tsx`
 - [x] **Hardening:** Save `schemaVersion: 2` + strict enum validation, Vite vendor code-splitting (`three-vendor`, `react-vendor`) + lazy modals, and `CanvasErrorBoundary` + WebGL context-loss recovery overlay
 - [ ] Optional next: Procedural Web Audio SFX, Embassies / Peace Treaties, map sizes / Archipelago / 3–4P FFA, store unit tests

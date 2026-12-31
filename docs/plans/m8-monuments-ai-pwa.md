@@ -32,7 +32,16 @@ Six earnable unique Monuments (each buildable **once** for **0 ★ → +3 City P
   - Builds **Ports** on coastal water (and researches `fishing` / `sailing` / `ramming` / `navigation` when bordering water) so AI embarks fleets & fights at sea!
   - Builds **Roads** when `roads` is unlocked and economy is healthy.
 
-## 4. Installable PWA, Code-Splitting & WebGL Recovery
-- **PWA:** `public/manifest.webmanifest`, generated `192×192` & `512×512` PNG + SVG app icons, mobile web-app meta tags in `index.html`, and production-only `public/sw.js` offline service worker registered in `src/main.tsx`.
+## 4. Installable PWA, GitHub Pages Deploy, Code-Splitting & WebGL Recovery
+- **PWA & Offline Support:** `public/manifest.webmanifest`, generated `192×192` & `512×512` PNG + SVG app icons, mobile standalone meta tags in `index.html`, and production-only `public/sw.js` (`swatch-poly-pwa-v3`) offline service worker registered via `import.meta.env.BASE_URL` in `src/main.tsx`.
+- **GitHub Pages HTTPS Auto-Deploy:** `.github/workflows/deploy.yml` runs `npm test` and builds with `VITE_BASE_PATH=/swatch-poly/` (read via Vite `loadEnv` in `vite.config.ts`) on every push to `main`, publishing to `https://cawarnold.github.io/swatch-poly/` with relative `./` PWA paths so mobile browsers allow Home Screen installation and offline caching.
+- **Autosave & Mobile Gameplay Refinements:**
+  - Automatic `localStorage` autosave (`swatch-poly-autosave-v1` in `src/store/persistence.ts`) restores the active match after locking/closing or reloading the phone app (skipping mid-AI-turn snapshots).
+  - Sea-route **Port connections** (`arePortsConnectedOverSea` / `getConnectedCityIds` in `src/logic/tasks.ts`): Ports within 5 steps across explored, non-enemy shallow `water` tiles connect cities just like Roads (counting toward *Grand Bazaar* and showing a `Connected` badge in `CityPanel`).
+  - `Starfish` visibility moved to `Sailing` (`src/config/terrain.ts`).
+- **iOS Standalone Home Screen Safe-Area Layout & Automated Tests:**
+  - `index.html` and `src/index.css` define `--safe-top`, `--safe-right`, `--safe-bottom`, and `--safe-left` bound to `env(safe-area-inset-*, 0px)` plus `100dvh` full-bleed ocean sizing (`#0c2340`).
+  - `TopBar`, `CameraControls`, `EndTurnButton`, `ActionBar`, and all 5 modals (`TechTreeModal`, `TasksModal`, `NewGameModal`, `CityRewardModal`, `MatchOverlay`) offset cleanly inside all four safe-area insets so the Home Screen app clears the iPhone Dynamic Island, status-bar blur, and bottom home indicator in both portrait and landscape while keeping standard browser layout unchanged.
+  - Automated regression suite in `src/components/ui/__tests__/pwaSafeArea.test.tsx` renders the live HUD components & modals and verifies pixel placement against simulated iPhone Dynamic Island portrait (`59px` top / `34px` bottom), landscape (`59px` left/right / `21px` bottom), and browser (`0px`) insets on every `npm test` and CI deploy.
 - **Vite Code-Splitting:** `manualChunks` in `vite.config.ts` (`three-vendor`, `react-vendor`) + `React.lazy()` for `TechTreeModal`, `NewGameModal`, and `TasksModal` in `App.tsx`.
 - **WebGL Recovery:** `CanvasErrorBoundary.tsx` wrapping `<Canvas>` + `webglcontextlost` / `webglcontextrestored` handling with a clean tap-to-restore overlay.
