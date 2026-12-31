@@ -13,10 +13,18 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
+    <style>
+      :root {
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-right: env(safe-area-inset-right, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+        --safe-left: env(safe-area-inset-left, 0px);
+      }
+    </style>
     <title>SwatchPoly</title>
   </head>
-  <body class="m-0 h-screen w-screen overflow-hidden bg-sky-950 select-none">
-    <div id="root" class="h-screen w-screen overflow-hidden"></div>
+  <body class="m-0 h-dvh w-screen overflow-hidden bg-sky-950 select-none">
+    <div id="root" class="h-dvh w-screen overflow-hidden"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

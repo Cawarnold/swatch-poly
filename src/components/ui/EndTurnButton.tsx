@@ -11,7 +11,10 @@ export function EndTurnButton() {
   const allUnitsDone = !isAiThinking && readyUnitCount === 0;
 
   return (
-    <div className="pointer-events-none fixed right-3 bottom-3 z-20 sm:right-4 sm:bottom-4">
+    <div
+      data-testid="hud-end-turn"
+      className="pointer-events-none fixed right-[calc(var(--safe-right)+0.75rem)] bottom-[calc(var(--safe-bottom)+0.75rem)] z-20 sm:right-[calc(var(--safe-right)+1rem)] sm:bottom-[calc(var(--safe-bottom)+1rem)]"
+    >
       <button
         type="button"
         disabled={isAiThinking}

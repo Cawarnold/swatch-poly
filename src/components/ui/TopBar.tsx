@@ -15,7 +15,10 @@ export function TopBar() {
   const unlockedTechCount = Object.keys(viewingPlayer.unlockedTechs).length;
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-1.5 p-2 sm:gap-2 sm:p-4">
+    <header
+      data-testid="hud-topbar"
+      className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-1.5 pt-[calc(var(--safe-top)+0.5rem)] pr-[calc(var(--safe-right)+0.5rem)] pb-2 pl-[calc(var(--safe-left)+0.5rem)] sm:gap-2 sm:pt-[calc(var(--safe-top)+1rem)] sm:pr-[calc(var(--safe-right)+1rem)] sm:pb-4 sm:pl-[calc(var(--safe-left)+1rem)]"
+    >
       <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/15 bg-slate-900/85 px-2 py-1.5 text-white shadow-xl backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2.5">
         <div className="flex items-center gap-1.5 pr-1.5 border-r border-white/15 sm:gap-2 sm:pr-3">
           <span className="hidden text-sm font-bold tracking-wide sm:inline">

@@ -14,8 +14,11 @@ export function MatchOverlay() {
   ).length;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-3xl border border-white/20 bg-slate-900/95 p-6 text-center text-white shadow-2xl">
+    <div
+      data-testid="modal-match-overlay"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 pt-[calc(var(--safe-top)+1rem)] pr-[calc(var(--safe-right)+1rem)] pb-[calc(var(--safe-bottom)+1rem)] pl-[calc(var(--safe-left)+1rem)] backdrop-blur-sm"
+    >
+      <div className="max-h-full w-full max-w-sm overflow-y-auto rounded-3xl border border-white/20 bg-slate-900/95 p-6 text-center text-white shadow-2xl">
         <div
           className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold text-white"
           style={{ backgroundColor: winner.color }}

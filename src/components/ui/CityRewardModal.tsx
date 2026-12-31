@@ -8,8 +8,11 @@ export function CityRewardModal() {
   if (!pendingReward) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-3xl border border-amber-300/30 bg-slate-900/95 p-6 text-white shadow-2xl">
+    <div
+      data-testid="modal-city-reward"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 pt-[calc(var(--safe-top)+1rem)] pr-[calc(var(--safe-right)+1rem)] pb-[calc(var(--safe-bottom)+1rem)] pl-[calc(var(--safe-left)+1rem)] backdrop-blur-sm"
+    >
+      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-3xl border border-amber-300/30 bg-slate-900/95 p-6 text-white shadow-2xl">
         <div className="text-center">
           <span className="inline-block rounded-full bg-amber-400/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
             Level {pendingReward.reachedLevel} Reached!

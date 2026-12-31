@@ -54,7 +54,7 @@ export default function App() {
   ]);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-sky-950">
+    <main className="relative h-dvh w-screen overflow-hidden bg-sky-950">
       <GameCanvas />
       <TopBar />
       <CameraControls />

@@ -38,8 +38,9 @@ export function CameraControls() {
 
   return (
     <aside
+      data-testid="hud-camera-controls"
       aria-label="Map orientation, zoom, and center controls"
-      className="pointer-events-none fixed right-2.5 top-14 z-20 flex flex-col items-center gap-2 sm:right-4 sm:top-16 sm:gap-2.5"
+      className="pointer-events-none fixed top-[calc(var(--safe-top)+3.75rem)] right-[calc(var(--safe-right)+0.625rem)] z-20 flex flex-col items-center gap-2 sm:top-[calc(var(--safe-top)+4.5rem)] sm:right-[calc(var(--safe-right)+1rem)] sm:gap-2.5"
     >
       {/* Google-Maps-style Compass (Red North / White South) — one tap snaps to North */}
       <button

@@ -20,8 +20,11 @@ export function TasksModal() {
   const builtCount = tasks.filter((t) => t.placed).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm">
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-3xl border border-white/20 bg-slate-900/95 p-4 text-white shadow-2xl sm:p-5">
+    <div
+      data-testid="modal-tasks"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 pt-[calc(var(--safe-top)+0.75rem)] pr-[calc(var(--safe-right)+0.75rem)] pb-[calc(var(--safe-bottom)+0.75rem)] pl-[calc(var(--safe-left)+0.75rem)] backdrop-blur-sm"
+    >
+      <div className="flex max-h-full w-full max-w-2xl flex-col rounded-3xl border border-white/20 bg-slate-900/95 p-4 text-white shadow-2xl sm:p-5">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-extrabold tracking-tight">Tasks & Monuments</h2>
