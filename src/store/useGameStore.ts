@@ -43,7 +43,9 @@ import {
   exportGameJson,
   hasQuickSaveInStorage,
   importGameJson,
+  readAutoSave,
   readQuickSave,
+  writeAutoSave,
   writeQuickSave,
 } from './persistence';
 import {
@@ -66,6 +68,7 @@ export interface GameStore {
   rematch: () => void;
   setNewGameModalOpen: (open: boolean) => void;
   setTechTreeOpen: (open: boolean) => void;
+  setTasksModalOpen: (open: boolean) => void;
   clickTile: (x: number, z: number) => void;
   trainUnitInSelectedCity: (unitType: TrainableUnitType) => void;
   researchTech: (techId: TechId) => void;
@@ -88,7 +91,7 @@ export interface GameStore {
 }
 
 const DEFAULT_SEED = 2026;
-const initialGame = createInitialGame(DEFAULT_SEED, MAP_SIZE, 'vs-ai');
+const initialGame = readAutoSave() ?? createInitialGame(DEFAULT_SEED, MAP_SIZE, 'vs-ai');
 const aiRunner = createAiRunner();
 
 const CLEAR_SELECTION: UIBuildOptions = {
@@ -99,7 +102,13 @@ const CLEAR_SELECTION: UIBuildOptions = {
 
 export const useGameStore = create<GameStore>((set, get) => {
   const commit = (nextGame: GameState, overrides: UIBuildOptions = {}) => {
-    const { ui, hoveredTileKey } = get();
+    const { game: prevGame, ui, hoveredTileKey } = get();
+    if (
+      nextGame !== prevGame &&
+      (!nextGame.players[nextGame.activePlayerId]?.isAI || Boolean(nextGame.winnerId))
+    ) {
+      writeAutoSave(nextGame);
+    }
     const nextUi = buildUIState(nextGame, ui, overrides);
     const nextPreview = computeCombatPreview(
       nextGame,
@@ -153,6 +162,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         isAiThinking: false,
         isNewGameModalOpen: false,
         isTechTreeOpen: false,
+        isTasksModalOpen: false,
       });
     },
 
@@ -168,6 +178,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           ...ui,
           isNewGameModalOpen: open,
           isTechTreeOpen: open ? false : ui.isTechTreeOpen,
+          isTasksModalOpen: open ? false : ui.isTasksModalOpen,
           hasQuickSave: open ? hasQuickSaveInStorage() : ui.hasQuickSave,
         },
       });
@@ -180,6 +191,19 @@ export const useGameStore = create<GameStore>((set, get) => {
           ...ui,
           isTechTreeOpen: open,
           isNewGameModalOpen: open ? false : ui.isNewGameModalOpen,
+          isTasksModalOpen: open ? false : ui.isTasksModalOpen,
+        },
+      });
+    },
+
+    setTasksModalOpen: (open) => {
+      const { ui } = get();
+      set({
+        ui: {
+          ...ui,
+          isTasksModalOpen: open,
+          isNewGameModalOpen: open ? false : ui.isNewGameModalOpen,
+          isTechTreeOpen: open ? false : ui.isTechTreeOpen,
         },
       });
     },
@@ -395,6 +419,7 @@ export const useGameStore = create<GameStore>((set, get) => {
         ...CLEAR_SELECTION,
         isAiThinking: nextActiveIsAi,
         isTechTreeOpen: false,
+        isTasksModalOpen: false,
       });
 
       if (nextActiveIsAi) {

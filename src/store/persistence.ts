@@ -2,12 +2,34 @@ import { deserializeGameState, serializeGameState, type DeserializeResult } from
 import type { GameState } from '../types/game';
 
 const QUICK_SAVE_KEY = 'swatch-poly-quicksave-v1';
+const AUTOSAVE_KEY = 'swatch-poly-autosave-v1';
 
 export function hasQuickSaveInStorage(): boolean {
   try {
     return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(QUICK_SAVE_KEY));
   } catch {
     return false;
+  }
+}
+
+export function writeAutoSave(game: GameState): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(AUTOSAVE_KEY, serializeGameState(game));
+  } catch {
+    // Ignore quota or private-mode storage errors
+  }
+}
+
+export function readAutoSave(): GameState | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const json = window.localStorage.getItem(AUTOSAVE_KEY);
+    if (!json) return null;
+    const result = deserializeGameState(json);
+    return result.ok ? result.state : null;
+  } catch {
+    return null;
   }
 }
 
@@ -37,4 +59,3 @@ export function exportGameJson(game: GameState): string {
 export function importGameJson(json: string): DeserializeResult {
   return deserializeGameState(json);
 }
-

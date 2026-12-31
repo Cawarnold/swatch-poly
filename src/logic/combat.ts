@@ -28,6 +28,7 @@ import {
 } from './queries';
 import { createRng } from './rng';
 import { hasTech } from './tech';
+import { evaluateTasksForPlayer, getPlayerStats } from './tasks';
 import { revealTilesAround } from './visibility';
 
 export interface CombatPreview {
@@ -359,6 +360,45 @@ export function attackUnit(
 
   const nextUnits: Record<string, Unit> = { ...state.units };
 
+  const markCombatStats = (
+    nextState: GameState,
+    attackerKillsAdded: number,
+    defenderKillsAdded = 0,
+    defenderOwnerId?: string,
+  ): GameState => {
+    const atkPlayer = nextState.players[attacker.ownerId];
+    const atkStats = getPlayerStats(atkPlayer);
+    const updatedPlayers = {
+      ...nextState.players,
+      [atkPlayer.id]: {
+        ...atkPlayer,
+        stats: {
+          ...atkStats,
+          kills: atkStats.kills + attackerKillsAdded,
+          peacefulTurns: 0,
+          attackedThisTurn: true,
+        },
+      },
+    };
+    if (defenderKillsAdded > 0 && defenderOwnerId && updatedPlayers[defenderOwnerId]) {
+      const defPlayer = updatedPlayers[defenderOwnerId];
+      const defStats = getPlayerStats(defPlayer);
+      updatedPlayers[defenderOwnerId] = {
+        ...defPlayer,
+        stats: {
+          ...defStats,
+          kills: defStats.kills + defenderKillsAdded,
+        },
+      };
+    }
+    let evaluated: GameState = { ...nextState, players: updatedPlayers };
+    evaluated = evaluateTasksForPlayer(evaluated, attacker.ownerId);
+    if (defenderKillsAdded > 0 && defenderOwnerId) {
+      evaluated = evaluateTasksForPlayer(evaluated, defenderOwnerId);
+    }
+    return evaluated;
+  };
+
   // Mind Bender converts adjacent enemy unit to the attacker's faction
   if (preview.isConversion) {
     nextUnits[defender.id] = {
@@ -373,12 +413,15 @@ export function attackUnit(
       hasMoved: true,
       hasAttacked: true,
     };
-    return revealTilesAround(
-      { ...state, units: nextUnits },
-      attacker.ownerId,
-      defender.x,
-      defender.z,
-      VISION_RADIUS,
+    return markCombatStats(
+      revealTilesAround(
+        { ...state, units: nextUnits },
+        attacker.ownerId,
+        defender.x,
+        defender.z,
+        VISION_RADIUS,
+      ),
+      0,
     );
   }
 
@@ -450,12 +493,15 @@ export function attackUnit(
           : nextShipType === 'scout'
             ? SCOUT_VISION_RADIUS
             : VISION_RADIUS;
-      return revealTilesAround(
-        { ...state, units: revealedUnits },
-        attacker.ownerId,
-        targetX,
-        targetZ,
-        radius,
+      return markCombatStats(
+        revealTilesAround(
+          { ...state, units: revealedUnits },
+          attacker.ownerId,
+          targetX,
+          targetZ,
+          radius,
+        ),
+        1 + splashKills,
       );
     }
 
@@ -465,10 +511,13 @@ export function attackUnit(
       hasMoved: !canEscape,
       hasAttacked: !keepsAttack,
     };
-    return {
-      ...state,
-      units: nextUnits,
-    };
+    return markCombatStats(
+      {
+        ...state,
+        units: nextUnits,
+      },
+      1 + splashKills,
+    );
   }
 
   const defenderEarnedKill = preview.attackerDies;
@@ -491,10 +540,15 @@ export function attackUnit(
     };
   }
 
-  return {
-    ...state,
-    units: nextUnits,
-  };
+  return markCombatStats(
+    {
+      ...state,
+      units: nextUnits,
+    },
+    splashKills,
+    defenderEarnedKill ? 1 : 0,
+    defender.ownerId,
+  );
 }
 
 export function canMindBendHeal(state: GameState, unitId: string): boolean {

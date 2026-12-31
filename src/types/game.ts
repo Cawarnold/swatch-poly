@@ -9,7 +9,17 @@ export type ImprovementType =
   | 'forge'
   | 'market'
   | 'port'
-  | 'temple';
+  | 'temple'
+  | 'monument';
+
+export type MonumentId =
+  | 'gate_of_power'
+  | 'eye_of_god'
+  | 'altar_of_peace'
+  | 'grand_bazaar'
+  | 'emperors_tomb'
+  | 'tower_of_wisdom';
+
 export type TileActionId =
   | 'lumber_hut'
   | 'clear_forest'
@@ -22,7 +32,8 @@ export type TileActionId =
   | 'forge'
   | 'market'
   | 'temple'
-  | 'destroy';
+  | 'destroy'
+  | `monument:${MonumentId}`;
 
 export type ShipType =
   | 'raft'
@@ -103,9 +114,17 @@ export interface Tile {
   terrain: TerrainType;
   resource?: ResourceType;
   improvement?: ImprovementType;
+  monument?: MonumentId;
   hasRoad?: boolean;
   hasVillage?: boolean;
   territoryCityId?: string;
+}
+
+export interface PlayerStats {
+  kills: number;
+  peacefulTurns: number;
+  attackedThisTurn: boolean;
+  roadsBuilt: number;
 }
 
 export interface Player {
@@ -116,6 +135,9 @@ export interface Player {
   isAI: boolean;
   exploredTiles: Record<TileKey, true>;
   unlockedTechs: Partial<Record<TechId, true>>;
+  stats?: PlayerStats;
+  unlockedMonuments?: Partial<Record<MonumentId, true>>;
+  placedMonuments?: Partial<Record<MonumentId, true>>;
 }
 
 export interface Unit {

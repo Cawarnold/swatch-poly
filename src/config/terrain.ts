@@ -106,7 +106,7 @@ export const RESOURCE_INFO: Record<ResourceType, ResourceDefinition> = {
     cost: -STARFISH_REWARD_STARS,
     popGain: 0,
     requiredTech: 'navigation',
-    visibleWithTech: 'fishing',
+    visibleWithTech: 'sailing',
   },
 };
 
@@ -120,6 +120,7 @@ export const IMPROVEMENT_LABELS: Record<ImprovementType, string> = {
   market: 'Market',
   port: 'Port',
   temple: 'Temple',
+  monument: 'Monument',
 };
 
 export const CITY_REWARD_INFO: Record<

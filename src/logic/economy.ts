@@ -10,6 +10,7 @@ import {
   getUnitAt,
 } from './queries';
 import { hasTech } from './tech';
+import { evaluateTasksForPlayer, getPlayerStats } from './tasks';
 
 export interface TrainCheckResult {
   ok: boolean;
@@ -168,18 +169,40 @@ export function endTurn(state: GameState): GameState {
     }
   }
 
-  return {
+  const endingPlayer = state.players[state.activePlayerId];
+  const endingStats = getPlayerStats(endingPlayer);
+  const nextEndingStats = {
+    ...endingStats,
+    peacefulTurns: endingStats.attackedThisTurn ? 0 : endingStats.peacefulTurns + 1,
+    attackedThisTurn: false,
+  };
+
+  const nextStartStats = {
+    ...getPlayerStats(nextPlayer),
+    attackedThisTurn: false,
+  };
+
+  let resolved: GameState = {
     ...state,
     turn: wrapped ? state.turn + 1 : state.turn,
     activePlayerId: nextPlayerId,
     players: {
       ...state.players,
+      [endingPlayer.id]: {
+        ...endingPlayer,
+        stats: nextEndingStats,
+      },
       [nextPlayerId]: {
         ...nextPlayer,
         stars: nextPlayer.stars + income,
+        stats: nextStartStats,
       },
     },
     cities: citiesChanged ? nextCities : state.cities,
     units: nextUnits,
   };
+
+  resolved = evaluateTasksForPlayer(resolved, endingPlayer.id);
+  resolved = evaluateTasksForPlayer(resolved, nextPlayerId);
+  return resolved;
 }

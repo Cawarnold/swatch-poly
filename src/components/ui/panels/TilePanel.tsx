@@ -1,5 +1,7 @@
 import {
   IMPROVEMENT_LABELS,
+  MONUMENT_DEFS,
+  MONUMENT_POP_GAIN,
   RESOURCE_INFO,
   STARFISH_REWARD_STARS,
 } from '../../../config/constants';
@@ -32,6 +34,7 @@ const IMPROVEMENT_DESCRIPTIONS: Record<string, string> = {
   market: 'Trade hub · +1 ★/turn per adjacent Forge, Sawmill, Windmill, or Port',
   port: 'Harbor · Embark land units into Rafts (or Juggernauts)',
   temple: 'Monument · Grants +1 Pop',
+  monument: `Unique Monument · Granted +${MONUMENT_POP_GAIN} Pop`,
 };
 
 export function TilePanel({ tile }: { tile: Tile }) {
@@ -50,11 +53,13 @@ export function TilePanel({ tile }: { tile: Tile }) {
     ? enemyCity.name
     : tile.hasVillage
       ? 'Neutral Village'
-      : tile.improvement
-        ? IMPROVEMENT_LABELS[tile.improvement]
-        : visibleResource
-          ? RESOURCE_INFO[visibleResource].label
-          : terrainLabel;
+      : tile.improvement === 'monument' && tile.monument
+        ? MONUMENT_DEFS[tile.monument].name
+        : tile.improvement
+          ? IMPROVEMENT_LABELS[tile.improvement]
+          : visibleResource
+            ? RESOURCE_INFO[visibleResource].label
+            : terrainLabel;
 
   const showTerrainTag = primaryTitle !== terrainLabel;
 
@@ -148,27 +153,34 @@ export function TilePanel({ tile }: { tile: Tile }) {
             </div>
           )}
 
-          {tileActions.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              disabled={!action.ok}
-              title={!action.ok ? action.reason : action.effectLabel}
-              onClick={() => performTileAction(action.id)}
-              className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
-                action.ok
-                  ? 'cursor-pointer bg-sky-400 text-slate-950 shadow-md hover:bg-sky-300 active:scale-95'
-                  : 'cursor-not-allowed bg-slate-700/70 text-slate-400'
-              }`}
-            >
-              {action.label}{' '}
-              {action.cost > 0
-                ? `(${action.cost} ★)`
-                : action.cost < 0
-                  ? `(+${Math.abs(action.cost)} ★)`
-                  : ''}
-            </button>
-          ))}
+          {tileActions.map((action) => {
+            const isMonument = action.id.startsWith('monument:');
+            return (
+              <button
+                key={action.id}
+                type="button"
+                disabled={!action.ok}
+                title={!action.ok ? action.reason : action.effectLabel}
+                onClick={() => performTileAction(action.id)}
+                className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                  action.ok
+                    ? isMonument
+                      ? 'cursor-pointer bg-amber-400 text-slate-950 shadow-md hover:bg-amber-300 active:scale-95'
+                      : 'cursor-pointer bg-sky-400 text-slate-950 shadow-md hover:bg-sky-300 active:scale-95'
+                    : 'cursor-not-allowed bg-slate-700/70 text-slate-400'
+                }`}
+              >
+                {action.label}{' '}
+                {isMonument
+                  ? `(Free · +${MONUMENT_POP_GAIN} Pop)`
+                  : action.cost > 0
+                    ? `(${action.cost} ★)`
+                    : action.cost < 0
+                      ? `(+${Math.abs(action.cost)} ★)`
+                      : ''}
+              </button>
+            );
+          })}
         </div>
       )}
     </>

@@ -45,22 +45,20 @@ SwatchPoly's core architecture is strong where it matters most: **`src/logic/` i
 
 ---
 
-### Priority 2 — Medium Impact (Before Phase C / Larger Maps)
+### Priority 2 — Medium Impact (Completed in Milestone 8)
 
-- [ ] **Save Schema Versioning & Strict Enum Validation (`src/logic/saveLoad.ts`)**
-  - **Issue:** Backfills rely on ad-hoc patches (`shields → strategy`, `hasMine → improvement`) without an explicit `schemaVersion` or validation of enum fields (`terrain`, `shipType`, `improvement`), meaning corrupted imports could crash 3D renderers.
-  - **Recommendation:** Add `schemaVersion: number` to serialized saves, run ordered migration functions (`v1 → v2`), and validate enum sets during deserialization.
+- [x] **Save Schema Versioning & Strict Enum Validation (`src/logic/saveLoad.ts`)**
+  - **Completed:** Added `CURRENT_SAVE_SCHEMA_VERSION = 2`, future-version guard, seamless `v1 → v2` migration, and strict enum validation for terrain, resource, improvement, monument, unit, ship, and tech fields.
 
-- [ ] **Production Bundle Code-Splitting (`vite.config.ts` & `src/App.tsx`)**
-  - **Issue:** Production output ships as a single **1.24 MB** JS chunk (~339 KB gzipped) bundling Three.js, Drei, React, and all modals together.
-  - **Recommendation:** Configure Vite `build.rollupOptions.output.manualChunks` (separate `three` / `r3f` vendor chunk) and `React.lazy()` for secondary modals (`TechTreeModal`, `NewGameModal`).
+- [x] **Production Bundle Code-Splitting (`vite.config.ts` & `src/App.tsx`)**
+  - **Completed:** Split `three-vendor` and `react-vendor` chunks via `manualChunks` and lazy-loaded `TechTreeModal`, `TasksModal`, and `NewGameModal` with `React.lazy()`.
 
 ---
 
 ### Priority 3 — Low Impact (Hardening & Scale)
 
-- [ ] **WebGL Resilience & React ErrorBoundary (`src/components/canvas/GameCanvas.tsx`)**
-  - Wrap `<Canvas>` in an ErrorBoundary and listen for `webglcontextlost` / `webglcontextrestored` with a clean recovery banner.
+- [x] **WebGL Resilience & React ErrorBoundary (`src/components/canvas/GameCanvas.tsx`, `CanvasErrorBoundary.tsx`)**
+  - Wrapped `<Canvas>` in `CanvasErrorBoundary` and added `webglcontextlost` / `webglcontextrestored` handling with a tap-to-restore recovery overlay.
 - [ ] **Store & Integration Tests (`src/store/__tests__/`)**
   - Add Vitest coverage for `useGameStore` workflows (`clickTile` selection cycling on city+unit tiles, `quickSave`/`quickLoad`, AI session cancellation on `newGame`).
 - [ ] **Spatial Entity Indexing (`src/logic/queries.ts`)**

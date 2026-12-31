@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { useCameraStore } from '../../store/useCameraStore';
 import { useGameStore } from '../../store/useGameStore';
 import { Board } from './Board';
+import { CanvasErrorBoundary } from './CanvasErrorBoundary';
 
 const OFFSET_VEC = new THREE.Vector3();
 const SPHERICAL = new THREE.Spherical();
@@ -156,35 +157,87 @@ function CameraController() {
 
 export function GameCanvas() {
   const clearSelection = useGameStore((s) => s.clearSelection);
+  const [contextLost, setContextLost] = useState(false);
+  const [canvasKey, setCanvasKey] = useState(0);
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupRef.current?.();
+    };
+  }, []);
+
+  const handleRestore = () => {
+    setContextLost(false);
+    setCanvasKey((k) => k + 1);
+  };
 
   return (
-    <div className="h-full w-full touch-none select-none">
-      <Canvas
-        shadows
-        dpr={[1, 2]}
-        camera={{ position: [12, 13.5, 12], fov: 30, near: 0.1, far: 120 }}
-        onPointerMissed={() => clearSelection()}
-      >
-        <color attach="background" args={['#0c2340']} />
+    <div className="relative h-full w-full touch-none select-none">
+      <CanvasErrorBoundary onReset={handleRestore}>
+        <Canvas
+          key={canvasKey}
+          shadows
+          dpr={[1, 2]}
+          camera={{ position: [12, 13.5, 12], fov: 30, near: 0.1, far: 120 }}
+          onPointerMissed={() => clearSelection()}
+          onCreated={({ gl }) => {
+            cleanupRef.current?.();
+            const dom = gl.domElement;
+            const onLost = (e: Event) => {
+              e.preventDefault();
+              setContextLost(true);
+            };
+            const onRestored = () => {
+              setContextLost(false);
+            };
+            dom.addEventListener('webglcontextlost', onLost, false);
+            dom.addEventListener('webglcontextrestored', onRestored, false);
+            cleanupRef.current = () => {
+              dom.removeEventListener('webglcontextlost', onLost, false);
+              dom.removeEventListener('webglcontextrestored', onRestored, false);
+            };
+          }}
+        >
+          <color attach="background" args={['#0c2340']} />
 
-        <hemisphereLight args={['#dbeafe', '#1e3a5f', 0.85]} />
-        <directionalLight
-          position={[11, 18, 9]}
-          intensity={1.55}
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-9}
-          shadow-camera-right={9}
-          shadow-camera-top={9}
-          shadow-camera-bottom={-9}
-          shadow-camera-near={1}
-          shadow-camera-far={45}
-          shadow-bias={-0.0005}
-        />
+          <hemisphereLight args={['#dbeafe', '#1e3a5f', 0.85]} />
+          <directionalLight
+            position={[11, 18, 9]}
+            intensity={1.55}
+            castShadow
+            shadow-mapSize={[2048, 2048]}
+            shadow-camera-left={-9}
+            shadow-camera-right={9}
+            shadow-camera-top={9}
+            shadow-camera-bottom={-9}
+            shadow-camera-near={1}
+            shadow-camera-far={45}
+            shadow-bias={-0.0005}
+          />
 
-        <Board />
-        <CameraController />
-      </Canvas>
+          <Board />
+          <CameraController />
+        </Canvas>
+      </CanvasErrorBoundary>
+
+      {contextLost && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-6 text-center text-white backdrop-blur-sm">
+          <div className="max-w-xs rounded-2xl border border-white/15 bg-slate-900/95 p-5 shadow-2xl">
+            <h2 className="text-base font-extrabold">Display Paused</h2>
+            <p className="mt-1.5 text-xs text-slate-300">
+              WebGL graphics paused while in the background. Your match state is intact.
+            </p>
+            <button
+              type="button"
+              onClick={handleRestore}
+              className="mt-4 cursor-pointer rounded-xl bg-sky-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-md transition hover:bg-sky-300 active:scale-95"
+            >
+              Tap to Restore
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,13 @@
-import { PORT_COST, TECH_TREE } from '../config/constants';
+import {
+  MONUMENT_DEFS,
+  MONUMENT_POP_GAIN,
+  PORT_COST,
+  TECH_TREE,
+} from '../config/constants';
 import type {
   GameState,
   ImprovementType,
+  MonumentId,
   TechId,
   TerrainType,
   TileActionId,
@@ -9,6 +15,7 @@ import type {
 import { applyPopulationGain } from './cities';
 import { getNeighbors8, tileKey } from './coords';
 import { getCityAt, getTile, isTileExplored } from './queries';
+import { evaluateTasksForPlayer, getPlayerStats, getReadyMonuments } from './tasks';
 import { hasTech } from './tech';
 
 export interface TileActionOption {
@@ -182,6 +189,24 @@ export function getAvailableTileActions(
     pushIfUnlocked('grow_forest', 'spiritualism', 'Grow Forest', 5, 'Plant forest');
   }
 
+  // Earned unique Monuments (free, +3 Pop on any empty owned tile except deep ocean)
+  if (
+    !hasStructure &&
+    tile.terrain !== 'ocean' &&
+    (tile.terrain !== 'mountain' || hasTech(state, playerId, 'climbing'))
+  ) {
+    for (const monumentId of getReadyMonuments(state, playerId)) {
+      const def = MONUMENT_DEFS[monumentId];
+      actions.push({
+        id: `monument:${monumentId}`,
+        label: `Build ${def.name}`,
+        cost: 0,
+        effectLabel: `+${MONUMENT_POP_GAIN} Pop (Unique Monument)`,
+        ok: true,
+      });
+    }
+  }
+
   // Temples (on empty owned tiles when matching temple tech is unlocked)
   if (!hasStructure && !tile.resource) {
     const templeTech = getTempleTechForTerrain(tile.terrain);
@@ -221,54 +246,70 @@ export function applyTileAction(
 
   let nextTile = { ...tile };
   let popGain = 0;
+  let nextStats = getPlayerStats(player);
+  let nextPlacedMonuments = player.placedMonuments;
 
-  switch (actionId) {
-    case 'road':
-      nextTile.hasRoad = true;
-      break;
-    case 'port':
-      nextTile.improvement = 'port';
-      nextTile.resource = undefined;
-      popGain = 1;
-      break;
-    case 'lumber_hut':
-      nextTile.improvement = 'lumber_hut';
-      nextTile.resource = undefined;
-      popGain = 1;
-      break;
-    case 'clear_forest':
-      nextTile.terrain = 'plains';
-      nextTile.resource = undefined;
-      break;
-    case 'burn_forest':
-      nextTile.terrain = 'plains';
-      nextTile.resource = 'crop';
-      break;
-    case 'grow_forest':
-      nextTile.terrain = 'forest';
-      break;
-    case 'sawmill':
-      nextTile.improvement = 'sawmill';
-      popGain = countAdjacentImprovements(state, x, z, ['lumber_hut']);
-      break;
-    case 'windmill':
-      nextTile.improvement = 'windmill';
-      popGain = countAdjacentImprovements(state, x, z, ['farm']);
-      break;
-    case 'forge':
-      nextTile.improvement = 'forge';
-      popGain = countAdjacentImprovements(state, x, z, ['mine']) * 2;
-      break;
-    case 'market':
-      nextTile.improvement = 'market';
-      break;
-    case 'temple':
-      nextTile.improvement = 'temple';
-      popGain = 1;
-      break;
-    case 'destroy':
-      nextTile.improvement = undefined;
-      break;
+  if (actionId.startsWith('monument:')) {
+    const monumentId = actionId.slice('monument:'.length) as MonumentId;
+    nextTile.improvement = 'monument';
+    nextTile.monument = monumentId;
+    nextTile.resource = undefined;
+    popGain = MONUMENT_POP_GAIN;
+    nextPlacedMonuments = {
+      ...(player.placedMonuments ?? {}),
+      [monumentId]: true,
+    };
+  } else {
+    switch (actionId) {
+      case 'road':
+        nextTile.hasRoad = true;
+        nextStats = { ...nextStats, roadsBuilt: nextStats.roadsBuilt + 1 };
+        break;
+      case 'port':
+        nextTile.improvement = 'port';
+        nextTile.resource = undefined;
+        popGain = 1;
+        break;
+      case 'lumber_hut':
+        nextTile.improvement = 'lumber_hut';
+        nextTile.resource = undefined;
+        popGain = 1;
+        break;
+      case 'clear_forest':
+        nextTile.terrain = 'plains';
+        nextTile.resource = undefined;
+        break;
+      case 'burn_forest':
+        nextTile.terrain = 'plains';
+        nextTile.resource = 'crop';
+        break;
+      case 'grow_forest':
+        nextTile.terrain = 'forest';
+        break;
+      case 'sawmill':
+        nextTile.improvement = 'sawmill';
+        popGain = countAdjacentImprovements(state, x, z, ['lumber_hut']);
+        break;
+      case 'windmill':
+        nextTile.improvement = 'windmill';
+        popGain = countAdjacentImprovements(state, x, z, ['farm']);
+        break;
+      case 'forge':
+        nextTile.improvement = 'forge';
+        popGain = countAdjacentImprovements(state, x, z, ['mine']) * 2;
+        break;
+      case 'market':
+        nextTile.improvement = 'market';
+        break;
+      case 'temple':
+        nextTile.improvement = 'temple';
+        popGain = 1;
+        break;
+      case 'destroy':
+        nextTile.improvement = undefined;
+        nextTile.monument = undefined;
+        break;
+    }
   }
 
   const nextCities =
@@ -279,13 +320,15 @@ export function applyTileAction(
         }
       : state.cities;
 
-  return {
+  const updated: GameState = {
     ...state,
     players: {
       ...state.players,
       [playerId]: {
         ...player,
         stars: player.stars - chosen.cost,
+        stats: nextStats,
+        placedMonuments: nextPlacedMonuments,
       },
     },
     tiles: {
@@ -294,6 +337,8 @@ export function applyTileAction(
     },
     cities: nextCities,
   };
+
+  return evaluateTasksForPlayer(updated, playerId);
 }
 
 export function getTechNameForAction(techId: TechId): string {

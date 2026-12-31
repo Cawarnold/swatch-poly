@@ -8,6 +8,7 @@ import { createInitialGame } from '../mapGen';
 import { getValidMoveTiles, moveUnit } from '../movement';
 import { canUpgradeShip, upgradeShip } from '../naval';
 import { isResourceVisibleToPlayer, isTileExplored } from '../queries';
+import { arePortsConnectedOverSea, hasConnectedCities } from '../tasks';
 
 describe('end-of-turn auto-heal', () => {
   it('automatically heals damaged units that took no action when ending the turn', () => {
@@ -95,7 +96,18 @@ describe('Phase B Naval Overhaul', () => {
       },
     };
 
-    // Starfish is visible with Fishing
+    // Starfish is hidden with Fishing alone and revealed by Sailing
+    const fishingOnly: GameState = {
+      ...state,
+      players: {
+        ...state.players,
+        p1: {
+          ...state.players.p1,
+          unlockedTechs: { organization: true, fishing: true },
+        },
+      },
+    };
+    expect(isResourceVisibleToPlayer(fishingOnly, 'p1', 'starfish')).toBe(false);
     expect(isResourceVisibleToPlayer(state, 'p1', 'starfish')).toBe(true);
 
     // Build Port on shallow water (7 stars -> +1 pop)
@@ -213,5 +225,99 @@ describe('Phase B Naval Overhaul', () => {
       'unit-1',
     );
     expect(adjacentCheck?.damageToAttacker).toBe(0);
+  });
+
+  it('connects owned Ports across <=5 shallow explored non-enemy water tiles (blocked by deep ocean, clouds, >5 range, or enemy territory)', () => {
+    const base = createInitialGame(2026);
+    const tiles = { ...base.tiles };
+    const explored: Record<string, true> = {};
+    for (const [k, tile] of Object.entries(tiles)) {
+      tiles[k] = {
+        ...tile,
+        terrain: 'plains',
+        resource: undefined,
+        improvement: undefined,
+        hasVillage: false,
+        territoryCityId: undefined,
+      };
+      explored[k] = true;
+    }
+
+    // Two owned P1 cities: city-1 at (1,2) with Port at (2,2), city-3 at (8,2) with Port at (7,2) -> distance = 5 steps across (3,2)-(6,2)
+    for (let x = 2; x <= 7; x++) {
+      tiles[tileKey(x, 2)] = { x, z: 2, terrain: 'water' };
+    }
+    tiles[tileKey(2, 2)] = { x: 2, z: 2, terrain: 'water', improvement: 'port', territoryCityId: 'city-1' };
+    tiles[tileKey(7, 2)] = { x: 7, z: 2, terrain: 'water', improvement: 'port', territoryCityId: 'city-3' };
+
+    const connectedState: GameState = {
+      ...base,
+      tiles,
+      players: {
+        ...base.players,
+        p1: { ...base.players.p1, exploredTiles: explored },
+      },
+      cities: {
+        ...base.cities,
+        'city-1': { ...base.cities['city-1'], ownerId: 'p1', x: 1, z: 2 },
+        'city-3': {
+          ...base.cities['city-1'],
+          id: 'city-3',
+          name: 'Valen',
+          isCapital: false,
+          ownerId: 'p1',
+          x: 8,
+          z: 2,
+        },
+      },
+    };
+
+    // Exactly 5 steps across explored shallow non-enemy water -> CONNECTED!
+    expect(arePortsConnectedOverSea(connectedState, 'p1', { x: 2, z: 2 }, { x: 7, z: 2 })).toBe(true);
+    expect(hasConnectedCities(connectedState, 'p1')).toBe(true);
+
+    // 1. Blocked by deep ocean at (4,2)
+    const blockedByOcean: GameState = {
+      ...connectedState,
+      tiles: {
+        ...connectedState.tiles,
+        [tileKey(4, 2)]: { x: 4, z: 2, terrain: 'ocean' },
+      },
+    };
+    expect(arePortsConnectedOverSea(blockedByOcean, 'p1', { x: 2, z: 2 }, { x: 7, z: 2 })).toBe(false);
+    expect(hasConnectedCities(blockedByOcean, 'p1')).toBe(false);
+
+    // 2. Blocked by unexplored cloud at (5,2)
+    const cloudExplored = { ...explored };
+    delete cloudExplored[tileKey(5, 2)];
+    const blockedByCloud: GameState = {
+      ...connectedState,
+      players: {
+        ...connectedState.players,
+        p1: { ...connectedState.players.p1, exploredTiles: cloudExplored },
+      },
+    };
+    expect(arePortsConnectedOverSea(blockedByCloud, 'p1', { x: 2, z: 2 }, { x: 7, z: 2 })).toBe(false);
+
+    // 3. Blocked by enemy territory at (4,2)
+    const blockedByEnemy: GameState = {
+      ...connectedState,
+      tiles: {
+        ...connectedState.tiles,
+        [tileKey(4, 2)]: { x: 4, z: 2, terrain: 'water', territoryCityId: 'city-2' },
+      },
+    };
+    expect(arePortsConnectedOverSea(blockedByEnemy, 'p1', { x: 2, z: 2 }, { x: 7, z: 2 })).toBe(false);
+
+    // 4. Too far (>5 spaces): move second Port to (8,2) -> 6 steps away
+    const tooFar: GameState = {
+      ...connectedState,
+      tiles: {
+        ...connectedState.tiles,
+        [tileKey(7, 2)]: { x: 7, z: 2, terrain: 'water' },
+        [tileKey(8, 2)]: { x: 8, z: 2, terrain: 'water', improvement: 'port', territoryCityId: 'city-3' },
+      },
+    };
+    expect(arePortsConnectedOverSea(tooFar, 'p1', { x: 2, z: 2 }, { x: 8, z: 2 })).toBe(false);
   });
 });

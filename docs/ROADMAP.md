@@ -49,4 +49,10 @@
 - [x] **Stealth Units:** `Cloak` (`Diplomacy`, `Hide`, `Creep`, `Scout`, `Infiltrate`), `Dinghy` (Cloak on Port), `Dagger` & `Pirate` rebels (`Dash`, `Surprise` zero-retaliation, `Independent`)
 - [x] **Detection & Fog Integrity:** Mind Bender `Detect`, adjacent reveal, bump-reveal without leaking hidden tiles, and AI stealth/infiltration/escape awareness
 - [x] Distinct 3D models (`Cloak` translucent when hidden, twin-blade `Dagger`, corsair `Pirate`, stealth `Dinghy`) + HUD skill pills & Infiltrate preview
-- [ ] Optional next: Embassies / Peace Treaties / Monuments, PWA installability, Priority 2–3 architecture hardening, procedural Web Audio SFX, larger maps & 3–4 player FFA
+
+## Milestone 8: Monuments, Builder AI, PWA & Hardening *(Complete)*
+- [x] **Tasks & 6 Unique Monuments (`+3 Pop`):** *Gate of Power* (Killer), *Eye of God* (Explorer), *Altar of Peace* (Pacifist), *Grand Bazaar* (Network), *Emperor's Tomb* (Wealth), *Tower of Wisdom* (Genius) with 3D Monument sculptures & live `TasksModal`
+- [x] **Smarter Builder & Naval AI:** AI builds Monuments, Lumber Huts, synergy buildings, Ports, and Roads, and researches naval techs
+- [x] **Installable PWA:** `manifest.webmanifest`, `icon.svg` + `192×192` / `512×512` PNG app icons, mobile standalone meta tags, and production offline service worker (`sw.js`)
+- [x] **Hardening:** Save `schemaVersion: 2` + strict enum validation, Vite vendor code-splitting (`three-vendor`, `react-vendor`) + lazy modals, and `CanvasErrorBoundary` + WebGL context-loss recovery overlay
+- [ ] Optional next: Procedural Web Audio SFX, Embassies / Peace Treaties, map sizes / Archipelago / 3–4P FFA, store unit tests

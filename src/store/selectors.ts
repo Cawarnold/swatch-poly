@@ -41,6 +41,12 @@ import {
   isUnitVisibleToPlayer,
 } from '../logic/queries';
 import { canResearchTech, type TechCheckResult } from '../logic/tech';
+import {
+  getConnectedCityIds,
+  getReadyMonuments,
+  getTaskProgress,
+  type TaskProgressItem,
+} from '../logic/tasks';
 import type {
   CityRewardType,
   GameState,
@@ -91,6 +97,7 @@ export interface UIState {
   viewingPlayerId: string;
   viewingPlayerIncome: number;
   hasAffordableTech: boolean;
+  readyMonumentCount: number;
   readyUnitCount: number;
   validMoveKeys: TileKey[];
   validAttackKeys: TileKey[];
@@ -98,6 +105,7 @@ export interface UIState {
   selectedCityNextLevelPop: number;
   selectedCityUnitCount: number;
   selectedCityUnitCapacity: number;
+  selectedCityConnected: boolean;
   trainChecks: Record<TrainableUnitType, TrainCheckResult>;
   canCapture: CaptureCheckResult;
   canHarvest: HarvestCheckResult;
@@ -115,6 +123,7 @@ export interface UIState {
   isAiThinking: boolean;
   isNewGameModalOpen: boolean;
   isTechTreeOpen: boolean;
+  isTasksModalOpen: boolean;
   hasQuickSave: boolean;
 }
 
@@ -125,6 +134,7 @@ export interface UIBuildOptions {
   isAiThinking?: boolean;
   isNewGameModalOpen?: boolean;
   isTechTreeOpen?: boolean;
+  isTasksModalOpen?: boolean;
   hasQuickSave?: boolean;
 }
 
@@ -247,6 +257,13 @@ export function selectTechChecks(
     techChecks[techId] = canResearchTech(game, viewingPlayerId, techId);
   }
   return techChecks;
+}
+
+export function selectTaskProgress(
+  game: GameState,
+  viewingPlayerId: string,
+): TaskProgressItem[] {
+  return getTaskProgress(game, viewingPlayerId);
 }
 
 export function selectBoardProjection(
@@ -384,6 +401,8 @@ export function buildUIState(
   const isNewGameModalOpen =
     overrides.isNewGameModalOpen ?? prev?.isNewGameModalOpen ?? false;
   const isTechTreeOpen = overrides.isTechTreeOpen ?? prev?.isTechTreeOpen ?? false;
+  const isTasksModalOpen =
+    overrides.isTasksModalOpen ?? prev?.isTasksModalOpen ?? false;
   const hasQuickSave = overrides.hasQuickSave ?? prev?.hasQuickSave ?? false;
 
   const viewingPlayerId = getViewingPlayerId(game);
@@ -395,6 +414,10 @@ export function buildUIState(
     !isAiThinking &&
     game.activePlayerId === viewingPlayerId &&
     TECH_IDS.some((techId) => canResearchTech(game, viewingPlayerId, techId).ok);
+  const readyMonumentCount =
+    !game.winnerId && !isAiThinking
+      ? getReadyMonuments(game, viewingPlayerId).length
+      : 0;
 
   let readyUnitCount = 0;
   if (!game.winnerId && !isAiThinking && game.activePlayerId === viewingPlayerId) {
@@ -418,6 +441,12 @@ export function buildUIState(
   const selectedCityUnitCapacity = selectedCity
     ? getCityUnitCapacity(selectedCity)
     : 0;
+  const selectedCityConnected = selectedCity
+    ? (() => {
+        const connected = getConnectedCityIds(game, selectedCity.ownerId);
+        return connected.size >= 2 && connected.has(selectedCity.id);
+      })()
+    : false;
 
   let trainChecks = EMPTY_TRAIN_CHECKS;
   if (selectedCityId) {
@@ -524,6 +553,7 @@ export function buildUIState(
     viewingPlayerId,
     viewingPlayerIncome,
     hasAffordableTech,
+    readyMonumentCount,
     readyUnitCount,
     validMoveKeys,
     validAttackKeys,
@@ -531,6 +561,7 @@ export function buildUIState(
     selectedCityNextLevelPop,
     selectedCityUnitCount,
     selectedCityUnitCapacity,
+    selectedCityConnected,
     trainChecks,
     canCapture,
     canHarvest,
@@ -548,6 +579,7 @@ export function buildUIState(
     isAiThinking,
     isNewGameModalOpen,
     isTechTreeOpen,
+    isTasksModalOpen,
     hasQuickSave,
   };
 }

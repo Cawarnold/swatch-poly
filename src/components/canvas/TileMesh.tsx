@@ -178,7 +178,11 @@ export const TileMesh = memo(function TileMesh({
           {visibleResource === 'fish' && !hasCity && <FishProp />}
           {visibleResource === 'starfish' && !hasCity && <StarfishProp />}
           {tile.improvement && tile.improvement !== 'mine' && !hasCity && (
-            <ImprovementProp type={tile.improvement} isSea={isSea} />
+            <ImprovementProp
+              type={tile.improvement}
+              monument={tile.monument}
+              isSea={isSea}
+            />
           )}
         </>
       )}

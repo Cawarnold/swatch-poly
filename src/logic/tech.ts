@@ -1,5 +1,6 @@
 import { TECH_BASE_COST, TECH_TREE } from '../config/constants';
 import type { GameState, TechId } from '../types/game';
+import { evaluateTasksForPlayer } from './tasks';
 
 export interface TechCheckResult {
   ok: boolean;
@@ -83,7 +84,7 @@ export function researchTech(
   if (!check.ok) return state;
 
   const player = state.players[playerId];
-  return {
+  const nextState: GameState = {
     ...state,
     players: {
       ...state.players,
@@ -97,4 +98,5 @@ export function researchTech(
       },
     },
   };
+  return evaluateTasksForPlayer(nextState, playerId);
 }

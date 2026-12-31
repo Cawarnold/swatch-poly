@@ -4,6 +4,7 @@ import type {
   Coord,
   GameState,
   TechId,
+  TileActionId,
   TrainableUnitType,
   UpgradeableShipType,
 } from '../types/game';
@@ -33,6 +34,7 @@ import {
   tileKey,
 } from './coords';
 import { canTrainUnit, endTurn, trainUnit } from './economy';
+import { applyTileAction, getAvailableTileActions } from './improvements';
 import { getValidMoveTiles, moveUnit } from './movement';
 import { canUpgradeShip, getEffectiveUnitStats, upgradeShip } from './naval';
 import {
@@ -50,6 +52,7 @@ export type AiAction =
   | { type: 'upgradeShip'; unitId: string; targetShip: UpgradeableShipType }
   | { type: 'capture'; unitId: string }
   | { type: 'harvest'; x: number; z: number }
+  | { type: 'tileAction'; x: number; z: number; actionId: TileActionId }
   | { type: 'research'; techId: TechId }
   | { type: 'train'; cityId: string; unitType: TrainableUnitType }
   | { type: 'attack'; attackerId: string; targetX: number; targetZ: number }
@@ -63,15 +66,21 @@ const AI_TECH_PRIORITY: readonly TechId[] = [
   'riding',
   'climbing',
   'forestry',
+  'fishing',
   'farming',
   'mining',
   'archery',
   'strategy',
+  'sailing',
   'roads',
+  'ramming',
   'smithery',
   'mathematics',
+  'construction',
+  'trade',
   'free_spirit',
   'chivalry',
+  'navigation',
   'meditation',
   'philosophy',
   'diplomacy',
@@ -202,6 +211,20 @@ export function chooseNextAiAction(state: GameState): AiAction {
     }
   }
 
+  // 1b. Place any earned free Monument immediately (+3 Pop for 0 ★!)
+  for (const tile of Object.values(state.tiles)) {
+    if (!tile.territoryCityId) continue;
+    const city = state.cities[tile.territoryCityId];
+    if (!city || city.ownerId !== aiId) continue;
+    if (!isTileExplored(state, aiId, tile.x, tile.z)) continue;
+    const monumentOpt = getAvailableTileActions(state, tile.x, tile.z).find(
+      (o) => o.ok && o.id.startsWith('monument:'),
+    );
+    if (monumentOpt) {
+      return { type: 'tileAction', x: tile.x, z: tile.z, actionId: monumentOpt.id };
+    }
+  }
+
   // 2. Harvest resources inside AI territory (prioritize cities closest to leveling up)
   let bestHarvest: { x: number; z: number; score: number } | null = null;
   for (const tile of Object.values(state.tiles)) {
@@ -217,6 +240,71 @@ export function chooseNextAiAction(state: GameState): AiAction {
   }
   if (bestHarvest) {
     return { type: 'harvest', x: bestHarvest.x, z: bestHarvest.z };
+  }
+
+  // 2b. Build high-value tile improvements (free Monuments, Lumber Huts, synergy buildings, Ports, Roads)
+  const portsPerCity = new Map<string, number>();
+  for (const tile of Object.values(state.tiles)) {
+    if (tile.territoryCityId && tile.improvement === 'port') {
+      portsPerCity.set(
+        tile.territoryCityId,
+        (portsPerCity.get(tile.territoryCityId) ?? 0) + 1,
+      );
+    }
+  }
+
+  let bestBuild: {
+    x: number;
+    z: number;
+    actionId: TileActionId;
+    score: number;
+  } | null = null;
+  const aiStars = state.players[aiId]?.stars ?? 0;
+
+  for (const tile of Object.values(state.tiles)) {
+    if (!tile.territoryCityId) continue;
+    const city = state.cities[tile.territoryCityId];
+    if (!city || city.ownerId !== aiId) continue;
+    if (!isTileExplored(state, aiId, tile.x, tile.z)) continue;
+
+    const actions = getAvailableTileActions(state, tile.x, tile.z);
+    const remainingPop = getPopulationForNextLevel(city.level) - city.population;
+
+    for (const opt of actions) {
+      if (!opt.ok) continue;
+      let score = 0;
+
+      if (opt.id.startsWith('monument:')) {
+        score = 160;
+      } else if (opt.id === 'forge' || opt.id === 'windmill' || opt.id === 'sawmill') {
+        score = 88;
+      } else if (opt.id === 'market') {
+        score = 82;
+      } else if (opt.id === 'lumber_hut') {
+        score = remainingPop <= 1 ? 95 : 58;
+      } else if (opt.id === 'port') {
+        const existingPorts = portsPerCity.get(city.id) ?? 0;
+        if (existingPorts === 0 && aiStars >= 9) {
+          score = 62;
+        }
+      } else if (opt.id === 'road') {
+        if (aiStars >= 10 && tile.terrain === 'plains') {
+          score = 22;
+        }
+      }
+
+      if (score > 0 && (!bestBuild || score > bestBuild.score)) {
+        bestBuild = { x: tile.x, z: tile.z, actionId: opt.id, score };
+      }
+    }
+  }
+  if (bestBuild) {
+    return {
+      type: 'tileAction',
+      x: bestBuild.x,
+      z: bestBuild.z,
+      actionId: bestBuild.actionId,
+    };
   }
 
   // 3. Execute favorable or lethal attacks
@@ -425,6 +513,8 @@ export function applyAiAction(state: GameState, action: AiAction): GameState {
       return captureAtUnit(state, action.unitId);
     case 'harvest':
       return harvestResource(state, action.x, action.z);
+    case 'tileAction':
+      return applyTileAction(state, action.x, action.z, action.actionId);
     case 'research':
       return researchTech(state, state.activePlayerId, action.techId);
     case 'train':
@@ -472,6 +562,7 @@ export function isAiActionVisibleToPlayer(
       return Boolean(city && isTileExplored(state, viewerId, city.x, city.z));
     }
     case 'harvest':
+    case 'tileAction':
       return isTileExplored(state, viewerId, action.x, action.z);
     case 'research':
     case 'endTurn':

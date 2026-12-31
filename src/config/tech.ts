@@ -210,7 +210,7 @@ export const TECH_TREE: Record<TechId, TechDefinition> = {
     name: 'Fishing',
     tier: 1,
     branch: 'fishing',
-    description: 'Catch Fish (2 ★), build Ports (7 ★ → Raft/Juggernaut), cross shallow Water & reveals Starfish.',
+    description: 'Catch Fish (2 ★), build Ports (7 ★ → Raft/Juggernaut & sea routes), and cross shallow Water.',
   },
   sailing: {
     id: 'sailing',
@@ -218,7 +218,7 @@ export const TECH_TREE: Record<TechId, TechDefinition> = {
     tier: 2,
     branch: 'fishing',
     prereq: 'fishing',
-    description: 'Upgrade Rafts to Scouts (5 ★, RNG 2, 5×5 vision) & navigate Deep Ocean.',
+    description: 'Upgrade Rafts to Scouts (5 ★, RNG 2, 5×5 vision), navigate Deep Ocean & reveals Starfish.',
   },
   navigation: {
     id: 'navigation',

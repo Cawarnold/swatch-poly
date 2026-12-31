@@ -8,6 +8,7 @@ export function CityPanel({ city }: { city: City }) {
   const selectedCityNextLevelPop = useGameStore((s) => s.ui.selectedCityNextLevelPop);
   const selectedCityUnitCount = useGameStore((s) => s.ui.selectedCityUnitCount);
   const selectedCityUnitCapacity = useGameStore((s) => s.ui.selectedCityUnitCapacity);
+  const selectedCityConnected = useGameStore((s) => s.ui.selectedCityConnected);
   const trainChecks = useGameStore((s) => s.ui.trainChecks);
   const trainUnitInSelectedCity = useGameStore((s) => s.trainUnitInSelectedCity);
 
@@ -51,6 +52,11 @@ export function CityPanel({ city }: { city: City }) {
           {city.parks > 0 && (
             <span className="rounded bg-lime-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-lime-200">
               Park ×{city.parks}
+            </span>
+          )}
+          {selectedCityConnected && (
+            <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+              Connected
             </span>
           )}
           {city.isRioting && (

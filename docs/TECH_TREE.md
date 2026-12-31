@@ -80,15 +80,15 @@ Legend:
 | **1** | **Climbing** | — | `[x]` | Movement & defense bonus (`1.5×`) in mountains, 5×5 peak vision, **reveals Metal Ore**. |
 | **2** | **Mining** | Climbing | `[x]` | **Mine** (`5 ★ → +2 Pop` on Mountain Metal Ore). |
 | **3** | **Smithery** | Mining | `[x]` | **Forge** (`5 ★`, `+2 Pop` per adjacent Mine) + **Swordsman** (`5 ★`, HP 15, ATK 3, DEF 3). |
-| **2** | **Meditation** | Climbing | `[x]` | **Mountain Temple** (`20 ★ → +1 Pop`), `+2 HP` Recover bonus *(Pacifist task pending)*. |
-| **3** | **Philosophy** | Meditation | `[x]` | **Literacy** (`Math.ceil(rawCost * 2 / 3)`), **Mind Bender** (`5 ★`, heal allies / convert enemy) *(Genius task pending)*. |
+| **2** | **Meditation** | Climbing | `[x]` | **Mountain Temple** (`20 ★ → +1 Pop`), `+2 HP` Recover bonus, **Altar of Peace** (Pacifist task). |
+| **3** | **Philosophy** | Meditation | `[x]` | **Literacy** (`Math.ceil(rawCost * 2 / 3)`), **Mind Bender** (`5 ★`, heal/convert/detect), **Tower of Wisdom** (Genius task). |
 
 ### Branch 2 — Riding (Mobility, Roads & Chivalry)
 | Tier | Tech | Prereq | Status | Exact Unlocks |
 | :---: | :--- | :--- | :---: | :--- |
 | **1** | **Riding** | — | `[x]` | **Rider** (`3 ★`, HP 10, ATK 2, DEF 1, MOV 2). |
-| **2** | **Roads** | Riding | `[x]` | **Roads** (`2 ★`, halves land movement cost between road/city tiles) *(Network task pending)*. |
-| **3** | **Trade** | Roads | `[x]` | **Market** (`5 ★`, `+1 ★/turn` per adjacent Forge, Sawmill, or Windmill) *(Wealth task pending)*. |
+| **2** | **Roads** | Riding | `[x]` | **Roads** (`2 ★`, halves land movement cost between road/city tiles), **Grand Bazaar** (Network task). |
+| **3** | **Trade** | Roads | `[x]` | **Market** (`5 ★`, `+1 ★/turn` per adjacent Forge, Sawmill, Windmill, or Port), **Emperor's Tomb** (Wealth task). |
 | **2** | **Free Spirit** | Riding | `[x]` | **Temple** (`20 ★ → +1 Pop`), **Disband** ability (50% Star refund). |
 | **3** | **Chivalry** | Free Spirit | `[x]` | **Knight** (`8 ★`, HP 10, ATK 3.5, DEF 1, MOV 3, **Persist** chain-kills), **Destroy** ability. |
 
@@ -113,8 +113,8 @@ Legend:
 ### Branch 5 — Fishing (Sea, Ports & Naval Warfare)
 | Tier | Tech | Prereq | Status | Exact Unlocks |
 | :---: | :--- | :--- | :---: | :--- |
-| **1** | **Fishing** | — | `[x]` | **Catch Fish** (`2 ★ → +1 Pop`), **Port** (`7 ★ → +1 Pop`), **Raft** embarkation (`Juggernaut` for Giants), **reveals Starfish** in Ocean. |
-| **2** | **Sailing** | Fishing | `[x]` | **Scout** ship (`5 ★` upgrade, RNG 2, radius-2 vision) & deep **Ocean** movement. |
+| **1** | **Fishing** | — | `[x]` | **Catch Fish** (`2 ★ → +1 Pop`), **Port** (`7 ★ → +1 Pop`, sea connections up to 5 shallow water tiles), **Raft** embarkation (`Juggernaut` for Giants). |
+| **2** | **Sailing** | Fishing | `[x]` | **Scout** ship (`5 ★` upgrade, RNG 2, radius-2 vision), deep **Ocean** movement, **reveals Starfish**. |
 | **3** | **Navigation** | Sailing | `[x]` | **Bomber** ship (`15 ★` upgrade, RNG 3, **Splash** + **Stiff**) & **Starfish Harvesting** (`+10 ★` on entry). |
 | **2** | **Ramming** | Fishing | `[x]` | **Rammer** melee warship (`5 ★` upgrade, ATK 3, DEF 3, MOV 3, Dash). |
 | **3** | **Aquatism** | Ramming | `[x]` | **Water Temple** (water & ocean), **1.5× defense bonus on water & ocean tiles**. |
