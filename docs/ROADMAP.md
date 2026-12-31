@@ -43,4 +43,10 @@
 - [x] `Port` improvement (`7 ★ → +1 Pop`, Market synergy) & embarkation into `Raft` / `Juggernaut` + automatic landing `Disembark`
 - [x] Modern Polytopia naval ships (`Raft`, `Rammer`, `Scout`, `Bomber`, `Juggernaut`) with `Splash`, `Stiff`, and radius-2 `Scout` vision
 - [x] Distinct 3D low-poly hulls, harbor pier ports, and coral starfish props + HUD ship upgrade controls
-- [ ] Optional next: Phase C (`Diplomacy`, `Cloak` / `Dagger` / `Dinghy` / `Pirate`, Monuments/Tasks), Rider `Escape`, Swatch tribe palettes, larger maps & 3–4 player FFA, procedural Web Audio SFX
+
+## Milestone 7: Stealth Warfare & Rider Escape *(Complete)*
+- [x] **Rider `Escape`:** 1 post-attack bonus move per turn (stays selected & pulses action-ready until retreated)
+- [x] **Stealth Units:** `Cloak` (`Diplomacy`, `Hide`, `Creep`, `Scout`, `Infiltrate`), `Dinghy` (Cloak on Port), `Dagger` & `Pirate` rebels (`Dash`, `Surprise` zero-retaliation, `Independent`)
+- [x] **Detection & Fog Integrity:** Mind Bender `Detect`, adjacent reveal, bump-reveal without leaking hidden tiles, and AI stealth/infiltration/escape awareness
+- [x] Distinct 3D models (`Cloak` translucent when hidden, twin-blade `Dagger`, corsair `Pirate`, stealth `Dinghy`) + HUD skill pills & Infiltrate preview
+- [ ] Optional next: Embassies / Peace Treaties / Monuments, PWA installability, Priority 2–3 architecture hardening, procedural Web Audio SFX, larger maps & 3–4 player FFA

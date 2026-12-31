@@ -202,7 +202,8 @@ export const TECH_TREE: Record<TechId, TechDefinition> = {
     tier: 3,
     branch: 'organization',
     prereq: 'strategy',
-    description: 'Unlocks Embassies, Peace Treaties & Cloaks (planned in Phase C).',
+    description: 'Train stealth Cloaks (8 ★, Hide, Creep, Infiltrate enemy cities into Daggers/Pirates).',
+    unlocksUnit: 'cloak',
   },
   fishing: {
     id: 'fishing',

@@ -108,7 +108,7 @@ Legend:
 | **2** | **Farming** | Organization | `[x]` | **Farm** (`5 ★ → +2 Pop` on Crops). |
 | **3** | **Construction** | Farming | `[x]` | **Windmill** (`5 ★`, `+1 Pop` per adjacent Farm), **Burn Forest** (`5 ★` → plains with Crops). |
 | **2** | **Strategy** | Organization | `[x]` | **Defender** (`3 ★`, HP 15, ATK 1, DEF 3) *(Peace Treaty pending)*. |
-| **3** | **Diplomacy** | Strategy | `[ ]` | **Cloak**, **Embassy**, Capital Vision *(Phase C)*. |
+| **3** | **Diplomacy** | Strategy | `[x]` | **Cloak** (`8 ★`, `Hide`, `Creep`, `Scout`, `Infiltrate` enemy cities → `Dagger` & `Pirate` rebels; embarks into `Dinghy`) *(Embassy & Peace Treaties optional future)*. |
 
 ### Branch 5 — Fishing (Sea, Ports & Naval Warfare)
 | Tier | Tech | Prereq | Status | Exact Unlocks |

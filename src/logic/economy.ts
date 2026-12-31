@@ -1,6 +1,8 @@
 import { TECH_TREE, UNIT_STATS } from '../config/constants';
 import type { GameState, Unit, UnitType } from '../types/game';
 import { canRecoverUnit } from './combat';
+import { revealHiddenEnemiesNear } from './movement';
+import { getEffectiveUnitStats } from './naval';
 import {
   getCityUnitCapacity,
   getCityUnitCount,
@@ -135,16 +137,34 @@ export function endTurn(state: GameState): GameState {
   const nextPlayer = state.players[nextPlayerId];
   const income = getPlayerIncome(state, nextPlayerId);
 
-  const nextUnits: Record<string, Unit> = {};
+  let nextUnits: Record<string, Unit> = {};
   for (const [id, unit] of Object.entries(autoHealedUnits)) {
     if (unit.ownerId === nextPlayerId) {
       nextUnits[id] = {
         ...unit,
         hasMoved: false,
         hasAttacked: false,
+        hasEscaped: false,
       };
     } else {
       nextUnits[id] = unit;
+    }
+  }
+
+  // Starting player's Mind Benders passively detect adjacent hidden enemy units
+  for (const unit of Object.values(nextUnits)) {
+    if (unit.ownerId === nextPlayerId && getEffectiveUnitStats(unit).detect) {
+      nextUnits = revealHiddenEnemiesNear(nextUnits, nextPlayerId, unit.x, unit.z);
+    }
+  }
+
+  // Clear 1-turn Riot on the starting player's cities after their 0-star income tick
+  let citiesChanged = false;
+  const nextCities = { ...state.cities };
+  for (const [id, city] of Object.entries(state.cities)) {
+    if (city.ownerId === nextPlayerId && city.isRioting) {
+      nextCities[id] = { ...city, isRioting: false };
+      citiesChanged = true;
     }
   }
 
@@ -159,6 +179,7 @@ export function endTurn(state: GameState): GameState {
         stars: nextPlayer.stars + income,
       },
     },
+    cities: citiesChanged ? nextCities : state.cities,
     units: nextUnits,
   };
 }

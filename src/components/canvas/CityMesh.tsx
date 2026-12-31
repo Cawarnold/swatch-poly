@@ -172,9 +172,15 @@ export const CityMesh = memo(function CityMesh({
       {/* City label badge with Polytopia-style unit capacity dots */}
       <SpriteBadge
         position={[0, 0.22, 0.48]}
-        text={city.name}
-        subText={`Lv.${city.level} (${city.population}/${nextLevelPop})`}
+        text={city.isRioting ? `${city.name} 🔥` : city.name}
+        subText={
+          city.isRioting
+            ? `Riot! Lv.${city.level}`
+            : `Lv.${city.level} (${city.population}/${nextLevelPop})`
+        }
         dotColor={color}
+        borderColor={city.isRioting ? '#f87171' : undefined}
+        subTextColor={city.isRioting ? '#fca5a5' : undefined}
         unitSlots={{ used: unitCount, capacity: unitCapacity }}
       />
     </group>

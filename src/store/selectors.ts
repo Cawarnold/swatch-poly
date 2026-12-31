@@ -15,6 +15,7 @@ import {
   getDefenseBonus,
   getValidAttackTargets,
   previewCombat,
+  previewInfiltrate,
   type CombatPreview,
   type DisbandCheckResult,
   type RecoverCheckResult,
@@ -37,6 +38,7 @@ import {
   getPlayerIncome,
   getUnitAt,
   isResourceVisibleToPlayer,
+  isUnitVisibleToPlayer,
 } from '../logic/queries';
 import { canResearchTech, type TechCheckResult } from '../logic/tech';
 import type {
@@ -78,6 +80,7 @@ export interface SelectedTileInfo {
     ownerColor: string;
     level: number;
     hasWall: boolean;
+    isRioting: boolean;
   };
 }
 
@@ -182,6 +185,10 @@ export function computeCombatPreview(
   if (!selectedUnitId || !hoveredTileKey) return null;
   if (!validAttackKeys.includes(hoveredTileKey)) return null;
   const { x, z } = parseTileKey(hoveredTileKey);
+  const attacker = game.units[selectedUnitId];
+  if (attacker && getEffectiveUnitStats(attacker).infiltrate) {
+    return previewInfiltrate(game, selectedUnitId, x, z);
+  }
   const defender = getUnitAt(game, x, z);
   if (!defender) return null;
   return previewCombat(game, selectedUnitId, defender.id);
@@ -220,6 +227,10 @@ export function getUnitReadiness(game: GameState, unitId: string): UnitReadiness
 
   if (!unit.hasMoved) {
     const canMove = getValidMoveTiles(game, unitId).length > 0;
+    // Rider that attacked and still has its Escape move glows action-ready
+    if (unit.hasAttacked) {
+      return canMove || hasSpecial ? 'action-ready' : 'done';
+    }
     const canRecover = canRecoverUnit(game, unitId).ok;
     return canMove || hasAttackTargets || hasSpecial || canRecover ? 'ready' : 'done';
   }
@@ -324,6 +335,7 @@ export function selectBoardProjection(
 
   const unitMetaById = new Map<string, UnitRenderMeta>();
   for (const unit of Object.values(game.units)) {
+    if (!isUnitVisibleToPlayer(unit, viewingPlayerId)) continue;
     const key = tileKey(unit.x, unit.z);
     const tile = game.tiles[key];
     const canCap =
@@ -461,7 +473,11 @@ export function buildUIState(
         : undefined;
       const unitOnTile = getUnitAt(game, x, z);
       const enemyUnit =
-        unitOnTile && unitOnTile.ownerId !== viewingPlayerId ? unitOnTile : undefined;
+        unitOnTile &&
+        unitOnTile.ownerId !== viewingPlayerId &&
+        isUnitVisibleToPlayer(unitOnTile, viewingPlayerId)
+          ? unitOnTile
+          : undefined;
       const cityOnTile = getCityAt(game, x, z);
       const enemyCity =
         cityOnTile && cityOnTile.ownerId !== viewingPlayerId ? cityOnTile : undefined;
@@ -492,6 +508,7 @@ export function buildUIState(
               ownerColor: game.players[enemyCity.ownerId]?.color ?? '#dc2626',
               level: enemyCity.level,
               hasWall: enemyCity.hasWall,
+              isRioting: Boolean(enemyCity.isRioting),
             }
           : undefined,
       };

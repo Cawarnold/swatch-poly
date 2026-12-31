@@ -23,4 +23,5 @@ Keep this file concise (< 50 lines). Put detailed designs, schemas, and feature 
 | [`docs/plans/m4-tech-units-polish.md`](../../docs/plans/m4-tech-units-polish.md) | Implementing Milestone 4 (Tech Tree, Unit Roster, Save/Load & Polish) |
 | [`docs/plans/m5-polytopia-depth.md`](../../docs/plans/m5-polytopia-depth.md) | Implementing Milestone 5 (City Level-Up Rewards, Recover & Veteran Promotion) |
 | [`docs/plans/m6-naval-overhaul.md`](../../docs/plans/m6-naval-overhaul.md) | Implementing Milestone 6 (Auto-Heal & Phase B Naval Overhaul) |
+| [`docs/plans/m7-stealth-and-escape.md`](../../docs/plans/m7-stealth-and-escape.md) | Implementing Milestone 7 (Cloak/Dagger/Dinghy/Pirate & Rider Escape) |
 | [`docs/reviews/architecture-review.md`](../../docs/reviews/architecture-review.md) | Reviewing architecture audit findings & refactor backlog |

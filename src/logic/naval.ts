@@ -9,8 +9,16 @@ export interface EffectiveUnitStats {
   movement: number;
   range: number;
   persist: boolean;
+  escape: boolean;
   noMoveAndAttack: boolean;
   isMindBender: boolean;
+  detect: boolean;
+  hide: boolean;
+  creep: boolean;
+  infiltrate: boolean;
+  surprise: boolean;
+  floatOnly: boolean;
+  independent: boolean;
   stiff: boolean;
   splash: boolean;
   scout: boolean;
@@ -33,8 +41,16 @@ export function getEffectiveUnitStats(unit: Unit): EffectiveUnitStats {
       movement: ship.movement,
       range: ship.range,
       persist: false,
+      escape: false,
       noMoveAndAttack: Boolean(ship.noMoveAndAttack),
       isMindBender: false,
+      detect: false,
+      hide: Boolean(ship.hide),
+      creep: false,
+      infiltrate: Boolean(ship.infiltrate),
+      surprise: false,
+      floatOnly: false,
+      independent: Boolean(UNIT_STATS[unit.type].independent),
       stiff: Boolean(ship.stiff),
       splash: Boolean(ship.splash),
       scout: Boolean(ship.scout),
@@ -50,12 +66,20 @@ export function getEffectiveUnitStats(unit: Unit): EffectiveUnitStats {
     movement: unit.movement,
     range: unit.range,
     persist: Boolean(land.persist),
+    escape: Boolean(land.escape),
     noMoveAndAttack: Boolean(land.noMoveAndAttack),
     isMindBender: Boolean(land.isMindBender),
+    detect: Boolean(land.detect),
+    hide: Boolean(land.hide),
+    creep: Boolean(land.creep),
+    infiltrate: Boolean(land.infiltrate),
+    surprise: Boolean(land.surprise),
+    floatOnly: Boolean(land.floatOnly),
+    independent: Boolean(land.independent),
     stiff: false,
     splash: false,
-    scout: false,
-    isStatic: unit.type === 'giant',
+    scout: Boolean(land.scout),
+    isStatic: Boolean(land.isStatic),
   };
 }
 

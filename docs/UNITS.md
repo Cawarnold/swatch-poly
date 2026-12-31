@@ -35,22 +35,22 @@ Legend: `[x]` Implemented · `[~]` Implemented (missing one or more skills) · `
 | Unit | Cost | HP | ATK | DEF | MOV | RNG | Tech Required | Skills | Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :--- | :---: |
 | **Warrior** | 2 ★ | 10 | 2 | 2 | 1 | 1 | Starting | `Dash`, `Fortify` | `[~]` *(Dash done; Fortify city bonus done)* |
-| **Rider** | 3 ★ | 10 | 2 | 1 | 2 | 1 | Riding | `Dash`, `Escape`, `Fortify` | `[~]` *(Dash done; Escape pending)* |
+| **Rider** | 3 ★ | 10 | 2 | 1 | 2 | 1 | Riding | `Dash`, `Escape`, `Fortify` | `[x]` |
 | **Archer** | 3 ★ | 10 | 2 | 1 | 1 | 2 | Archery | `Dash`, `Fortify` | `[x]` |
 | **Defender** | 3 ★ | 15 | 1 | 3 | 1 | 1 | Strategy | `Fortify` | `[x]` |
 | **Swordsman** | 5 ★ | 15 | 3 | 3 | 1 | 1 | Smithery | `Dash` | `[x]` |
-| **Mind Bender** | 5 ★ | 10 | 0 | 1 | 1 | 1 | Philosophy | `Heal`, `Convert`, `Detect` | `[~]` *(Heal & Convert done; Detect for Cloaks pending)* |
+| **Mind Bender** | 5 ★ | 10 | 0 | 1 | 1 | 1 | Philosophy | `Heal`, `Convert`, `Detect` | `[x]` |
 | **Catapult** | 8 ★ | 10 | 4 | 0 | 1 | 3 | Mathematics | *(Cannot move & fire same turn)* | `[x]` |
 | **Knight** | 8 ★ | 10 | 3.5 | 1 | 3 | 1 | Chivalry | `Dash`, `Persist`, `Fortify` | `[x]` |
 | **Giant** | — *(Lv.5+)* | 40 | 5 | 4 | 1 | 1 | City Lv.5+ Reward | `Static` *(no Veteran, exempt from unit cap)* | `[x]` |
-| **Cloak** | 8 ★ | 5 | 0 | 0.5 | 2 | 1 | Diplomacy | `Hide`, `Creep`, `Infiltrate`, `Scout` | `[ ]` *(Phase C)* |
-| **Dagger** | — *(Spawned)* | 10 | 2 | 2 | 1 | 1 | Spawned by Cloak | `Dash`, `Surprise`, `Independent` | `[ ]` *(Phase C)* |
+| **Cloak** | 8 ★ | 5 | 0 | 0.5 | 2 | 1 | Diplomacy | `Hide`, `Creep`, `Infiltrate`, `Scout` | `[x]` |
+| **Dagger** | — *(Spawned)* | 10 | 2 | 2 | 1 | 1 | Spawned by Cloak | `Dash`, `Surprise`, `Independent` | `[x]` |
 
 ---
 
 ## 4. Naval Units (7 Modern Polytopia Naval Units)
 
-*Core fleet implemented in **Milestone 6 / Phase B — Naval Overhaul** (`Dinghy` & `Pirate` follow with `Cloak` in Phase C).*
+*Full 7-ship naval roster implemented across **Milestone 6 (Naval Overhaul)** and **Milestone 7 (Stealth & Escape)**.*
 
 | Unit | Upgrade Cost | HP | ATK | DEF | MOV | RNG | Tech Required | Skills | Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :--- | :---: |
@@ -59,8 +59,8 @@ Legend: `[x]` Implemented · `[~]` Implemented (missing one or more skills) · `
 | **Scout** | 5 ★ *(from Raft)* | Carried unit HP | 2 | 1 | 3 | 2 | Sailing | `Carry`, `Dash`, `Float`, `Scout` | `[x]` |
 | **Bomber** | 15 ★ *(from Raft)* | Carried unit HP | 3 | 2 | 2 | 3 | Navigation | `Carry`, `Float`, `Splash`, `Stiff` | `[x]` |
 | **Juggernaut** | Free *(Giant on Port)* | 40 | 4 | 4 | 2 | 1 | Fishing *(Giant)* | `Carry`, `Float`, `Stiff`, `Static`, `Splash` | `[x]` |
-| **Dinghy** | Free *(Cloak on Port)* | 5 | 0 | 0.5 | 2 | 1 | Fishing + Diplomacy | `Carry`, `Hide`, `Infiltrate`, `Scout` | `[ ]` *(Phase C)* |
-| **Pirate** | — *(Dinghy Infiltrate)* | 10 | 2 | 2 | 2 | 1 | Spawned on water | `Dash`, `Surprise`, `Float`, `Independent` | `[ ]` *(Phase C)* |
+| **Dinghy** | Free *(Cloak on Port)* | 5 | 0 | 0.5 | 2 | 1 | Fishing + Diplomacy | `Carry`, `Hide`, `Infiltrate`, `Scout` | `[x]` |
+| **Pirate** | — *(Infiltrate on water)* | 10 | 2 | 2 | 2 | 1 | Spawned on water | `Dash`, `Surprise`, `Float`, `Independent` | `[x]` |
 
 ---
 

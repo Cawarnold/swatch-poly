@@ -1,7 +1,52 @@
 import type { ShipType } from '../../../types/game';
 
-export function ShipHull({ shipType, color }: { shipType: ShipType; color: string }) {
+export function ShipHull({
+  shipType,
+  color,
+  isHidden = false,
+}: {
+  shipType: ShipType;
+  color: string;
+  isHidden?: boolean;
+}) {
+  const stealthMat = isHidden ? { transparent: true, opacity: 0.55 } : {};
   switch (shipType) {
+    case 'dinghy':
+      return (
+        <group position={[0, -0.04, 0]}>
+          {/* Low-profile stealth skiff hull */}
+          <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.3, 0.09, 0.52]} />
+            <meshStandardMaterial color="#1e1b4b" flatShading roughness={0.8} {...stealthMat} />
+          </mesh>
+          <mesh position={[0, 0.045, 0.3]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <coneGeometry args={[0.13, 0.14, 4]} />
+            <meshStandardMaterial color="#312e81" flatShading roughness={0.8} {...stealthMat} />
+          </mesh>
+          {/* Crossed oar */}
+          <mesh position={[0.16, 0.09, -0.04]} rotation={[0.2, 0.4, 0.5]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.44, 5]} />
+            <meshStandardMaterial color="#78350f" flatShading {...stealthMat} />
+          </mesh>
+          {/* Hooded cyan bow lantern */}
+          <mesh position={[0, 0.1, 0.25]}>
+            <octahedronGeometry args={[0.04, 0]} />
+            <meshStandardMaterial
+              color="#38bdf8"
+              emissive="#0284c7"
+              emissiveIntensity={0.85}
+              flatShading
+              {...stealthMat}
+            />
+          </mesh>
+          {/* Subtle team trim */}
+          <mesh position={[0, 0.09, -0.22]}>
+            <boxGeometry args={[0.26, 0.03, 0.04]} />
+            <meshStandardMaterial color={color} flatShading {...stealthMat} />
+          </mesh>
+        </group>
+      );
+
     case 'rammer':
       return (
         <group position={[0, -0.04, 0]}>

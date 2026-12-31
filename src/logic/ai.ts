@@ -22,6 +22,7 @@ import {
   canRecoverUnit,
   getValidAttackTargets,
   previewCombat,
+  previewInfiltrate,
   promoteUnit,
   recoverUnit,
 } from './combat';
@@ -34,7 +35,13 @@ import {
 import { canTrainUnit, endTurn, trainUnit } from './economy';
 import { getValidMoveTiles, moveUnit } from './movement';
 import { canUpgradeShip, getEffectiveUnitStats, upgradeShip } from './naval';
-import { getCityAt, getTile, getUnitAt, isTileExplored } from './queries';
+import {
+  getCityAt,
+  getTile,
+  getUnitAt,
+  isTileExplored,
+  isUnitVisibleToPlayer,
+} from './queries';
 import { canResearchTech, researchTech } from './tech';
 
 export type AiAction =
@@ -67,12 +74,14 @@ const AI_TECH_PRIORITY: readonly TechId[] = [
   'chivalry',
   'meditation',
   'philosophy',
+  'diplomacy',
 ];
 
 const AI_TRAIN_PRIORITY: readonly TrainableUnitType[] = [
   'knight',
   'catapult',
   'swordsman',
+  'cloak',
   'rider',
   'archer',
   'defender',
@@ -125,7 +134,8 @@ function getKnownObjectives(state: GameState, playerId: string): {
   for (const unit of Object.values(state.units)) {
     if (
       unit.ownerId !== playerId &&
-      isTileExplored(state, playerId, unit.x, unit.z)
+      isTileExplored(state, playerId, unit.x, unit.z) &&
+      isUnitVisibleToPlayer(unit, playerId)
     ) {
       enemyUnits.push({ x: unit.x, z: unit.z });
     }
@@ -219,9 +229,22 @@ export function chooseNextAiAction(state: GameState): AiAction {
 
   for (const unit of myUnits) {
     if (unit.hasAttacked) continue;
+    const eff = getEffectiveUnitStats(unit);
     const targets = getValidAttackTargets(state, unit.id);
     for (const targetKey of targets) {
       const { x, z } = parseTileKey(targetKey);
+
+      if (eff.infiltrate) {
+        const inf = previewInfiltrate(state, unit.id, x, z);
+        if (inf) {
+          const score = 120 + (inf.stealStars ?? 0) * 5;
+          if (!bestAttack || score > bestAttack.score) {
+            bestAttack = { attackerId: unit.id, targetX: x, targetZ: z, score };
+          }
+        }
+        continue;
+      }
+
       const defender = getUnitAt(state, x, z);
       if (!defender) continue;
       const preview = previewCombat(state, unit.id, defender.id);
@@ -294,10 +317,21 @@ export function chooseNextAiAction(state: GameState): AiAction {
         score += 140;
       }
 
-      // Bonus for stepping into attack range of an enemy unit
-      const effRange = getEffectiveUnitStats(unit).range;
+      // Bonus for stepping into attack range of an enemy unit (or retreating on Rider Escape)
+      const eff = getEffectiveUnitStats(unit);
       const enemyDist = minDistanceToAny(coord, objectives.enemyUnits);
-      if (enemyDist !== null && enemyDist <= effRange && !unit.hasAttacked) {
+      if (unit.hasAttacked && eff.escape) {
+        // Post-attack Escape: prefer stepping safely away from enemy units
+        if (enemyDist !== null) {
+          score += enemyDist * 18;
+        }
+      } else if (eff.infiltrate) {
+        // Cloaks & Dinghies aim to slip adjacent to enemy cities
+        const cityDist = minDistanceToAny(coord, objectives.enemyCities);
+        if (cityDist !== null && cityDist <= 1) {
+          score += 180;
+        }
+      } else if (enemyDist !== null && enemyDist <= eff.range && !unit.hasAttacked) {
         score += 55;
       } else if (enemyDist !== null) {
         score += Math.max(0, 28 - enemyDist * 3);
@@ -412,6 +446,7 @@ export function isAiActionVisibleToPlayer(
   switch (action.type) {
     case 'move': {
       const unit = state.units[action.unitId];
+      if (unit && !isUnitVisibleToPlayer(unit, viewerId)) return false;
       return Boolean(
         (unit && isTileExplored(state, viewerId, unit.x, unit.z)) ||
           isTileExplored(state, viewerId, action.targetX, action.targetZ),

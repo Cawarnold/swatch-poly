@@ -24,7 +24,13 @@ export type TileActionId =
   | 'temple'
   | 'destroy';
 
-export type ShipType = 'raft' | 'rammer' | 'scout' | 'bomber' | 'juggernaut';
+export type ShipType =
+  | 'raft'
+  | 'rammer'
+  | 'scout'
+  | 'bomber'
+  | 'juggernaut'
+  | 'dinghy';
 export type UpgradeableShipType = 'rammer' | 'scout' | 'bomber';
 
 export type UnitType =
@@ -36,8 +42,11 @@ export type UnitType =
   | 'knight'
   | 'catapult'
   | 'mind_bender'
+  | 'cloak'
+  | 'dagger'
+  | 'pirate'
   | 'giant';
-export type TrainableUnitType = Exclude<UnitType, 'giant'>;
+export type TrainableUnitType = Exclude<UnitType, 'giant' | 'dagger' | 'pirate'>;
 
 export type TechId =
   // Branch 1: Climbing
@@ -123,6 +132,8 @@ export interface Unit {
   range: number;
   kills: number;
   isVeteran: boolean;
+  isHidden?: boolean;
+  hasEscaped?: boolean;
   hasMoved: boolean;
   hasAttacked: boolean;
   x: number;
@@ -140,6 +151,7 @@ export interface City {
   hasWall: boolean;
   borderRadius: 1 | 2;
   parks: number;
+  isRioting?: boolean;
   pendingRewards: number[];
   x: number;
   z: number;

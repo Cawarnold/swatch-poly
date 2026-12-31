@@ -60,23 +60,59 @@ export function UnitPanel({ unit }: { unit: Unit }) {
               Scout
             </span>
           )}
-          {homeCityName && (
+          {unit.isHidden && (
+            <span className="rounded bg-indigo-500/30 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
+              Hidden
+            </span>
+          )}
+          {stats.escape && (
+            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+              Escape
+            </span>
+          )}
+          {stats.creep && (
+            <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200">
+              Creep
+            </span>
+          )}
+          {stats.infiltrate && (
+            <span className="rounded bg-purple-500/25 px-1.5 py-0.5 text-[10px] font-semibold text-purple-200">
+              Infiltrate
+            </span>
+          )}
+          {stats.surprise && (
+            <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+              Surprise
+            </span>
+          )}
+          {stats.independent && (
+            <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+              Independent
+            </span>
+          )}
+          {homeCityName && !stats.independent && (
             <span className="text-[11px] text-slate-400">({homeCityName})</span>
           )}
           <span
             className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-              !unit.hasMoved
-                ? 'bg-emerald-500/20 text-emerald-300'
-                : !unit.hasAttacked && validAttackKeys.length > 0
-                  ? 'bg-red-500/25 text-red-300'
-                  : 'bg-slate-700 text-slate-300'
+              !unit.hasMoved && unit.hasAttacked
+                ? 'bg-orange-500/25 text-orange-200'
+                : !unit.hasMoved
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : !unit.hasAttacked && validAttackKeys.length > 0
+                    ? 'bg-red-500/25 text-red-300'
+                    : 'bg-slate-700 text-slate-300'
             }`}
           >
-            {!unit.hasMoved
-              ? 'Ready'
-              : !unit.hasAttacked && validAttackKeys.length > 0
-                ? 'Can Attack'
-                : 'Done'}
+            {!unit.hasMoved && unit.hasAttacked
+              ? 'Can Escape'
+              : !unit.hasMoved
+                ? 'Ready'
+                : !unit.hasAttacked && validAttackKeys.length > 0
+                  ? stats.infiltrate
+                    ? 'Can Infiltrate'
+                    : 'Can Attack'
+                  : 'Done'}
           </span>
         </div>
 
@@ -193,7 +229,11 @@ export function UnitPanel({ unit }: { unit: Unit }) {
 
         {combatPreview ? (
           <div className="flex items-center gap-2 rounded-xl border border-red-400/35 bg-red-950/60 px-3 py-1.5 text-xs">
-            {combatPreview.isConversion ? (
+            {combatPreview.isInfiltrate ? (
+              <span className="font-bold text-purple-200">
+                Infiltrate {combatPreview.infiltrateCityName}! (+{combatPreview.stealStars ?? 0} ★ · up to {combatPreview.maxRebels ?? 1} rebels)
+              </span>
+            ) : combatPreview.isConversion ? (
               <span className="font-bold text-cyan-200">Convert Enemy Unit!</span>
             ) : (
               <>
@@ -227,13 +267,17 @@ export function UnitPanel({ unit }: { unit: Unit }) {
                 : validAttackKeys.length > 0 && validMoveKeys.length > 0
                   ? 'Click cyan tile to move or red tile to attack'
                   : validAttackKeys.length > 0
-                    ? stats.isMindBender
-                      ? 'Click a red enemy to convert'
-                      : 'Click a red target to attack'
+                    ? stats.infiltrate
+                      ? 'Click red enemy city to Infiltrate'
+                      : stats.isMindBender
+                        ? 'Click a red enemy to convert'
+                        : 'Click a red target to attack'
                     : validMoveKeys.length > 0
-                      ? unit.shipType
-                        ? 'Click sea to sail or land to disembark'
-                        : 'Click a highlighted tile to move'
+                      ? unit.hasAttacked && stats.escape
+                        ? 'Escape: click a cyan tile to retreat'
+                        : unit.shipType
+                          ? 'Click sea to sail or land to disembark'
+                          : 'Click a highlighted tile to move'
                       : 'End turn to refresh movement'}
             </div>
           )

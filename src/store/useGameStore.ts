@@ -19,7 +19,7 @@ import { parseTileKey, tileKey } from '../logic/coords';
 import { endTurn as resolveEndTurn, trainUnit } from '../logic/economy';
 import { applyTileAction } from '../logic/improvements';
 import { createInitialGame } from '../logic/mapGen';
-import { moveUnit } from '../logic/movement';
+import { getValidMoveTiles, moveUnit } from '../logic/movement';
 import { upgradeShip } from '../logic/naval';
 import {
   getCityAt,
@@ -192,8 +192,11 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (ui.selectedUnitId && ui.validAttackKeys.includes(key)) {
         const nextGame = attackUnit(game, ui.selectedUnitId, x, z);
         const persistTargets = getValidAttackTargets(nextGame, ui.selectedUnitId);
+        const escapeMoves = getValidMoveTiles(nextGame, ui.selectedUnitId);
         const keepSelected =
-          persistTargets.length > 0 || canPromoteUnit(nextGame, ui.selectedUnitId)
+          persistTargets.length > 0 ||
+          escapeMoves.length > 0 ||
+          canPromoteUnit(nextGame, ui.selectedUnitId)
             ? ui.selectedUnitId
             : null;
         commit(nextGame, { ...CLEAR_SELECTION, selectedUnitId: keepSelected });

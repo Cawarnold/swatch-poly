@@ -59,7 +59,7 @@ export function TilePanel({ tile }: { tile: Tile }) {
   const showTerrainTag = primaryTitle !== terrainLabel;
 
   const subtitle = enemyCity
-    ? `${enemyCity.ownerName} City · Lv.${enemyCity.level}${enemyCity.hasWall ? ' · Wall 4×' : ''}`
+    ? `${enemyCity.ownerName} City · Lv.${enemyCity.level}${enemyCity.hasWall ? ' · Wall 4×' : ''}${enemyCity.isRioting ? ' · Rioting (0 ★ next turn)' : ''}`
     : tile.hasVillage
       ? 'Move a unit onto this village to capture it next turn'
       : tile.improvement

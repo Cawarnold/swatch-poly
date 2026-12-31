@@ -53,6 +53,11 @@ export function CityPanel({ city }: { city: City }) {
               Park ×{city.parks}
             </span>
           )}
+          {city.isRioting && (
+            <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
+              Riot (0 ★)
+            </span>
+          )}
         </div>
         <div className="mt-0.5 text-xs text-slate-300">
           Lv.{city.level} · Pop {city.population}/{selectedCityNextLevelPop} ·{' '}

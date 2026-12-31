@@ -1,4 +1,4 @@
-import { CAPITAL_BONUS_STARS, RESOURCE_INFO } from '../config/constants';
+import { CAPITAL_BONUS_STARS, RESOURCE_INFO, UNIT_STATS } from '../config/constants';
 import type { City, GameState, ResourceType, Tile, Unit } from '../types/game';
 import { getNeighbors8, tileKey } from './coords';
 import { hasTech } from './tech';
@@ -9,6 +9,10 @@ export function getTile(state: GameState, x: number, z: number): Tile | undefine
 
 export function getUnitAt(state: GameState, x: number, z: number): Unit | undefined {
   return Object.values(state.units).find((u) => u.x === x && u.z === z);
+}
+
+export function isUnitVisibleToPlayer(unit: Unit, playerId: string): boolean {
+  return unit.ownerId === playerId || !unit.isHidden;
 }
 
 export function getCityAt(state: GameState, x: number, z: number): City | undefined {
@@ -75,6 +79,7 @@ export function getCityMarketIncome(state: GameState, cityId: string): number {
 }
 
 export function getCityIncome(city: City, state?: GameState): number {
+  if (city.isRioting) return 0;
   const marketBonus = state ? getCityMarketIncome(state, city.id) : 0;
   return (
     city.level +
@@ -96,7 +101,7 @@ export function getCityUnitCount(state: GameState, cityId: string): number {
     (u) =>
       u.homeCityId === cityId &&
       u.ownerId === city.ownerId &&
-      u.type !== 'giant',
+      !UNIT_STATS[u.type].independent,
   ).length;
 }
 

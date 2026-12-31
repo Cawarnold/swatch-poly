@@ -17,8 +17,18 @@ export interface UnitStats {
   requiredTech?: TechId;
   trainable: boolean;
   persist?: boolean;
+  escape?: boolean;
   noMoveAndAttack?: boolean;
   isMindBender?: boolean;
+  detect?: boolean;
+  hide?: boolean;
+  creep?: boolean;
+  infiltrate?: boolean;
+  scout?: boolean;
+  surprise?: boolean;
+  floatOnly?: boolean;
+  independent?: boolean;
+  isStatic?: boolean;
 }
 
 export interface ShipStats {
@@ -32,6 +42,8 @@ export interface ShipStats {
   stiff?: boolean;
   splash?: boolean;
   scout?: boolean;
+  hide?: boolean;
+  infiltrate?: boolean;
   noMoveAndAttack?: boolean;
   isStatic?: boolean;
 }
@@ -96,6 +108,19 @@ export const SHIP_STATS: Record<ShipType, ShipStats> = {
     splash: true,
     isStatic: true,
   },
+  dinghy: {
+    label: 'Dinghy',
+    upgradeCost: 0,
+    attack: 0,
+    defense: 0.5,
+    movement: 2,
+    range: 1,
+    requiredTech: 'fishing',
+    hide: true,
+    infiltrate: true,
+    scout: true,
+    isStatic: true,
+  },
 };
 
 export const UNIT_TYPES: readonly TrainableUnitType[] = [
@@ -107,6 +132,7 @@ export const UNIT_TYPES: readonly TrainableUnitType[] = [
   'knight',
   'catapult',
   'mind_bender',
+  'cloak',
 ] as const;
 
 export const UNIT_STATS: Record<UnitType, UnitStats> = {
@@ -130,6 +156,7 @@ export const UNIT_STATS: Record<UnitType, UnitStats> = {
     range: 1,
     requiredTech: 'riding',
     trainable: true,
+    escape: true,
   },
   archer: {
     label: 'Archer',
@@ -200,6 +227,48 @@ export const UNIT_STATS: Record<UnitType, UnitStats> = {
     trainable: true,
     noMoveAndAttack: true,
     isMindBender: true,
+    detect: true,
+  },
+  cloak: {
+    label: 'Cloak',
+    cost: 8,
+    maxHp: 5,
+    attack: 0,
+    defense: 0.5,
+    movement: 2,
+    range: 1,
+    requiredTech: 'diplomacy',
+    trainable: true,
+    hide: true,
+    creep: true,
+    infiltrate: true,
+    scout: true,
+    isStatic: true,
+  },
+  dagger: {
+    label: 'Dagger',
+    cost: 0,
+    maxHp: 10,
+    attack: 2,
+    defense: 2,
+    movement: 1,
+    range: 1,
+    trainable: false,
+    surprise: true,
+    independent: true,
+  },
+  pirate: {
+    label: 'Pirate',
+    cost: 0,
+    maxHp: 10,
+    attack: 2,
+    defense: 2,
+    movement: 2,
+    range: 1,
+    trainable: false,
+    surprise: true,
+    floatOnly: true,
+    independent: true,
   },
   giant: {
     label: 'Giant',
@@ -210,6 +279,8 @@ export const UNIT_STATS: Record<UnitType, UnitStats> = {
     movement: 1,
     range: 1,
     trainable: false,
+    independent: true,
+    isStatic: true,
   },
 };
 

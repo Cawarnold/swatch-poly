@@ -16,13 +16,17 @@ import {
 import type { GameState, TileKey, Unit } from '../types/game';
 import { chebyshevDistance, getNeighbors8, getTilesInRadius, tileKey } from './coords';
 import { getEffectiveUnitStats } from './naval';
+import { isTerrainPassableForPlayer, revealHiddenEnemiesNear } from './movement';
 import {
   getCityAt,
+  getCityIncome,
   getTerritoryOwnerId,
   getTile,
   getUnitAt,
   isTileExplored,
+  isUnitVisibleToPlayer,
 } from './queries';
+import { createRng } from './rng';
 import { hasTech } from './tech';
 import { revealTilesAround } from './visibility';
 
@@ -35,6 +39,10 @@ export interface CombatPreview {
   attackerDies: boolean;
   defenseBonus: number;
   isConversion?: boolean;
+  isInfiltrate?: boolean;
+  infiltrateCityName?: string;
+  stealStars?: number;
+  maxRebels?: number;
   splashDamage?: number;
 }
 
@@ -127,7 +135,10 @@ export function previewCombat(
   const defenderDies = defender.hp - damageToDefender <= 0;
   const distance = chebyshevDistance(attacker, defender);
   const inRetaliationRange =
-    distance <= defStats.range && !defStats.isMindBender && !defStats.stiff;
+    distance <= defStats.range &&
+    !defStats.isMindBender &&
+    !defStats.stiff &&
+    !atkStats.surprise;
 
   const damageToAttacker =
     !defenderDies && inRetaliationRange
@@ -151,6 +162,38 @@ export function previewCombat(
   };
 }
 
+export function previewInfiltrate(
+  state: GameState,
+  attackerId: string,
+  targetX: number,
+  targetZ: number,
+): CombatPreview | null {
+  const attacker = state.units[attackerId];
+  if (!attacker || attacker.hasAttacked) return null;
+  const eff = getEffectiveUnitStats(attacker);
+  if (!eff.infiltrate) return null;
+  if (chebyshevDistance(attacker, { x: targetX, z: targetZ }) > 1) return null;
+
+  const city = getCityAt(state, targetX, targetZ);
+  if (!city || city.ownerId === attacker.ownerId) return null;
+  const stealStars = getCityIncome(city, state);
+  const maxRebels = Math.min(city.level, 5);
+
+  return {
+    attackerId,
+    defenderId: city.id,
+    damageToDefender: 0,
+    damageToAttacker: 0,
+    defenderDies: false,
+    attackerDies: true,
+    defenseBonus: 1.0,
+    isInfiltrate: true,
+    infiltrateCityName: city.name,
+    stealStars,
+    maxRebels,
+  };
+}
+
 export function getValidAttackTargets(state: GameState, unitId: string): TileKey[] {
   if (state.winnerId) return [];
   const unit = state.units[unitId];
@@ -159,6 +202,20 @@ export function getValidAttackTargets(state: GameState, unitId: string): TileKey
   if (unit.hasAttacked) return [];
 
   const eff = getEffectiveUnitStats(unit);
+
+  // Cloaks & Dinghies target adjacent enemy cities to Infiltrate
+  if (eff.infiltrate) {
+    const cityTargets: TileKey[] = [];
+    for (const n of getNeighbors8(unit.x, unit.z, state.mapSize)) {
+      if (!isTileExplored(state, unit.ownerId, n.x, n.z)) continue;
+      const city = getCityAt(state, n.x, n.z);
+      if (city && city.ownerId !== unit.ownerId) {
+        cityTargets.push(tileKey(n.x, n.z));
+      }
+    }
+    return cityTargets;
+  }
+
   if (eff.attack <= 0 && !eff.isMindBender) return [];
   if (eff.noMoveAndAttack && unit.hasMoved) return [];
 
@@ -167,7 +224,11 @@ export function getValidAttackTargets(state: GameState, unitId: string): TileKey
     if (coord.x === unit.x && coord.z === unit.z) continue;
     if (!isTileExplored(state, unit.ownerId, coord.x, coord.z)) continue;
     const occupant = getUnitAt(state, coord.x, coord.z);
-    if (occupant && occupant.ownerId !== unit.ownerId) {
+    if (
+      occupant &&
+      occupant.ownerId !== unit.ownerId &&
+      isUnitVisibleToPlayer(occupant, unit.ownerId)
+    ) {
       targets.push(tileKey(coord.x, coord.z));
     }
   }
@@ -185,14 +246,117 @@ export function attackUnit(
     return state;
   }
 
+  const attacker = state.units[attackerId];
+  const atkStats = getEffectiveUnitStats(attacker);
+
+  // Cloak / Dinghy Infiltrate enemy city: steal full city income, trigger 1-turn Riot,
+  // and spawn spread-out Dagger (land) / Pirate (water) rebels (active next turn)
+  if (atkStats.infiltrate) {
+    const targetCity = getCityAt(state, targetX, targetZ);
+    if (!targetCity || targetCity.ownerId === attacker.ownerId) return state;
+
+    const attackerPlayer = state.players[attacker.ownerId];
+    const stolenStars = getCityIncome(targetCity, state);
+    const maxRebels = Math.min(targetCity.level, 5);
+
+    const nextUnits: Record<string, Unit> = { ...state.units };
+    delete nextUnits[attacker.id];
+
+    // Deterministically shuffle adjacent tiles so rebels surround the city across land & water
+    const neighbors = [...getNeighbors8(targetX, targetZ, state.mapSize)];
+    const rng = createRng(
+      (state.seed ^
+        (state.turn * 7919) ^
+        (targetX * 313) ^
+        (targetZ * 977) ^
+        state.nextEntityId) >>>
+        0,
+    );
+    for (let i = neighbors.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = neighbors[i];
+      neighbors[i] = neighbors[j];
+      neighbors[j] = tmp;
+    }
+
+    let nextEntityId = state.nextEntityId;
+    let spawned = 0;
+    const spawnedCoords: Array<{ x: number; z: number }> = [];
+
+    for (const n of neighbors) {
+      if (spawned >= maxRebels) break;
+      const tile = getTile(state, n.x, n.z);
+      if (!tile) continue;
+      if (Object.values(nextUnits).some((u) => u.x === n.x && u.z === n.z)) continue;
+
+      let spawnType: 'dagger' | 'pirate' | null = null;
+      if (tile.terrain === 'water') {
+        spawnType = 'pirate';
+      } else if (tile.terrain === 'ocean') {
+        if (hasTech(state, attacker.ownerId, 'sailing')) spawnType = 'pirate';
+      } else if (isTerrainPassableForPlayer(state, attacker.ownerId, tile.terrain)) {
+        spawnType = 'dagger';
+      }
+
+      if (!spawnType) continue;
+      const stats = UNIT_STATS[spawnType];
+      const rebelId = `unit-${nextEntityId}`;
+      nextEntityId += 1;
+      nextUnits[rebelId] = {
+        id: rebelId,
+        ownerId: attacker.ownerId,
+        homeCityId: attacker.homeCityId,
+        type: spawnType,
+        hp: stats.maxHp,
+        maxHp: stats.maxHp,
+        attack: stats.attack,
+        defense: stats.defense,
+        movement: stats.movement,
+        range: stats.range,
+        kills: 0,
+        isVeteran: false,
+        hasMoved: true,
+        hasAttacked: true,
+        x: n.x,
+        z: n.z,
+      };
+      spawned += 1;
+      spawnedCoords.push(n);
+    }
+
+    let nextState: GameState = {
+      ...state,
+      nextEntityId,
+      players: {
+        ...state.players,
+        [attackerPlayer.id]: {
+          ...attackerPlayer,
+          stars: attackerPlayer.stars + stolenStars,
+        },
+      },
+      cities: {
+        ...state.cities,
+        [targetCity.id]: {
+          ...targetCity,
+          isRioting: true,
+        },
+      },
+      units: nextUnits,
+    };
+
+    nextState = revealTilesAround(nextState, attacker.ownerId, targetX, targetZ, VISION_RADIUS);
+    for (const c of spawnedCoords) {
+      nextState = revealTilesAround(nextState, attacker.ownerId, c.x, c.z, VISION_RADIUS);
+    }
+    return nextState;
+  }
+
   const defender = getUnitAt(state, targetX, targetZ);
   if (!defender) return state;
 
   const preview = previewCombat(state, attackerId, defender.id);
   if (!preview) return state;
 
-  const attacker = state.units[attackerId];
-  const atkStats = getEffectiveUnitStats(attacker);
   const nextUnits: Record<string, Unit> = { ...state.units };
 
   // Mind Bender converts adjacent enemy unit to the attacker's faction
@@ -248,14 +412,18 @@ export function attackUnit(
     delete nextUnits[defender.id];
     const promotedKills = attacker.kills + 1 + splashKills;
     const keepsAttack = atkStats.persist;
+    const canEscape = atkStats.escape && !attacker.hasEscaped;
     const targetTile = getTile(state, targetX, targetZ);
     const targetIsSea =
       targetTile?.terrain === 'water' || targetTile?.terrain === 'ocean';
 
     // Determine whether melee attacker can advance onto the conquered tile
+    const canEnterTargetTerrain = atkStats.floatOnly
+      ? targetIsSea
+      : !targetIsSea || Boolean(attacker.shipType);
     const canMeleeAdvance =
       distance <= 1 &&
-      (!targetIsSea || Boolean(attacker.shipType)) &&
+      canEnterTargetTerrain &&
       !(targetTile?.terrain === 'ocean' && !hasTech(state, attacker.ownerId, 'sailing'));
 
     if (canMeleeAdvance) {
@@ -267,9 +435,15 @@ export function attackUnit(
         x: targetX,
         z: targetZ,
         kills: promotedKills,
-        hasMoved: true,
+        hasMoved: !canEscape,
         hasAttacked: !keepsAttack,
       };
+      const revealedUnits = revealHiddenEnemiesNear(
+        nextUnits,
+        attacker.ownerId,
+        targetX,
+        targetZ,
+      );
       const radius =
         targetTile?.terrain === 'mountain'
           ? MOUNTAIN_VISION_RADIUS
@@ -277,7 +451,7 @@ export function attackUnit(
             ? SCOUT_VISION_RADIUS
             : VISION_RADIUS;
       return revealTilesAround(
-        { ...state, units: nextUnits },
+        { ...state, units: revealedUnits },
         attacker.ownerId,
         targetX,
         targetZ,
@@ -288,7 +462,7 @@ export function attackUnit(
     nextUnits[attacker.id] = {
       ...attacker,
       kills: promotedKills,
-      hasMoved: true,
+      hasMoved: !canEscape,
       hasAttacked: !keepsAttack,
     };
     return {
@@ -307,11 +481,12 @@ export function attackUnit(
   if (preview.attackerDies) {
     delete nextUnits[attacker.id];
   } else {
+    const canEscape = atkStats.escape && !attacker.hasEscaped;
     nextUnits[attacker.id] = {
       ...attacker,
       hp: attacker.hp - preview.damageToAttacker,
       kills: attacker.kills + splashKills,
-      hasMoved: true,
+      hasMoved: !canEscape,
       hasAttacked: true,
     };
   }

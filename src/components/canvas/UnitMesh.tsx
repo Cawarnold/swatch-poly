@@ -47,7 +47,8 @@ export const UnitMesh = memo(function UnitMesh({
   const ringRef = useRef<Mesh>(null);
   const captureBadgeRef = useRef<Group>(null);
 
-  const isSea = isOnWater || isOnOcean || Boolean(unit.shipType);
+  const isSea = isOnWater || isOnOcean || Boolean(unit.shipType) || unit.type === 'pirate';
+  const hasShipHull = Boolean(unit.shipType);
   const offsetX = isOnCity ? 0.14 : isOnMountain ? 0.12 : 0;
   const offsetZ = isOnCity ? 0.14 : isOnMountain ? 0.12 : 0;
   const targetX = unit.x - boardCenter + offsetX;
@@ -157,20 +158,29 @@ export const UnitMesh = memo(function UnitMesh({
       </mesh>
 
       <group ref={figureRef}>
-        {isSea ? (
-          <ShipHull shipType={unit.shipType ?? 'raft'} color={bodyColor} />
-        ) : (
+        {hasShipHull ? (
+          <ShipHull
+            shipType={unit.shipType!}
+            color={bodyColor}
+            isHidden={Boolean(unit.isHidden)}
+          />
+        ) : !isSea ? (
           <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.17, 0.2, 0.08, 8]} />
             <meshStandardMaterial color="#1e293b" flatShading roughness={0.8} />
           </mesh>
-        )}
+        ) : null}
 
         <group
-          position={[0, isSea ? 0.06 : 0, 0]}
-          scale={isSea ? (unit.shipType === 'juggernaut' ? 0.92 : 0.78) : 1}
+          position={[0, hasShipHull ? 0.06 : 0, 0]}
+          scale={hasShipHull ? (unit.shipType === 'juggernaut' ? 0.92 : 0.78) : 1}
         >
-          <UnitFigure unitType={unit.type} bodyColor={bodyColor} crestColor={crestColor} />
+          <UnitFigure
+            unitType={unit.type}
+            bodyColor={bodyColor}
+            crestColor={crestColor}
+            isHidden={Boolean(unit.isHidden)}
+          />
         </group>
       </group>
 
