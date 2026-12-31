@@ -45,11 +45,30 @@ interface SafeInsets {
   right: number;
   bottom: number;
   left: number;
+  hudTopOffset: number;
 }
 
-const IPHONE_PORTRAIT_INSETS: SafeInsets = { top: 59, right: 0, bottom: 34, left: 0 };
-const IPHONE_LANDSCAPE_INSETS: SafeInsets = { top: 0, right: 59, bottom: 21, left: 59 };
-const BROWSER_INSETS: SafeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+const IPHONE_PORTRAIT_INSETS: SafeInsets = {
+  top: 59,
+  right: 0,
+  bottom: 34,
+  left: 0,
+  hudTopOffset: 40, // 2.5rem standalone clearance below iOS top blur & gesture zone
+};
+const IPHONE_LANDSCAPE_INSETS: SafeInsets = {
+  top: 0,
+  right: 59,
+  bottom: 21,
+  left: 59,
+  hudTopOffset: 40,
+};
+const BROWSER_INSETS: SafeInsets = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+  hudTopOffset: 8, // 0.5rem compact browser spacing
+};
 
 const REM_PX = 16;
 
@@ -64,25 +83,39 @@ function extractRootClassName(markup: string, testId: string): string {
 
 /**
  * Evaluates a mobile (unprefixed) Tailwind safe-area utility like
- * `pt-[calc(var(--safe-top)+0.5rem)]` into pixels for a given set of device insets.
+ * `pt-[calc(var(--safe-top)+0.5rem)]` or `pt-[calc(var(--safe-top)+var(--hud-top-offset))]`
+ * into pixels for a given set of device insets.
  */
 function evalSafeOffsetPx(
   className: string,
   utilityPrefix: 'pt' | 'pr' | 'pb' | 'pl' | 'top' | 'right' | 'bottom' | 'left',
-  side: keyof SafeInsets,
+  side: 'top' | 'right' | 'bottom' | 'left',
   insets: SafeInsets,
 ): number {
   const tokens = className.split(/\s+/);
-  const pattern = new RegExp(
-    `^${utilityPrefix}-\\[calc\\(var\\(--safe-${side}\\)\\+([0-9.]+)rem\\)\\]$`,
-  );
+  const pattern = new RegExp(`^${utilityPrefix}-\\[calc\\((.+)\\)\\]$`);
   const match = tokens.map((t) => t.match(pattern)).find(Boolean);
   expect(
     match,
-    `Expected mobile class "${utilityPrefix}-[calc(var(--safe-${side})+<N>rem)]" in "${className}"`,
+    `Expected mobile class "${utilityPrefix}-[calc(...)]" referencing --safe-${side} in "${className}"`,
   ).not.toBeNull();
-  const remValue = Number.parseFloat(match![1]);
-  return insets[side] + remValue * REM_PX;
+
+  const expr = match![1];
+  expect(expr).toContain(`var(--safe-${side})`);
+
+  let total = 0;
+  for (const term of expr.split('+')) {
+    if (term === `var(--safe-${side})`) {
+      total += insets[side];
+    } else if (term === 'var(--hud-top-offset)') {
+      total += insets.hudTopOffset;
+    } else if (term.endsWith('rem')) {
+      total += Number.parseFloat(term) * REM_PX;
+    } else {
+      throw new Error(`Unexpected calc term "${term}" in "${className}"`);
+    }
+  }
+  return total;
 }
 
 describe('iOS / PWA Home Screen Standalone Safe-Area Layout', () => {
@@ -121,6 +154,8 @@ describe('iOS / PWA Home Screen Standalone Safe-Area Layout', () => {
     expect(indexHtml).toContain('--safe-right: env(safe-area-inset-right, 0px)');
     expect(indexHtml).toContain('--safe-bottom: env(safe-area-inset-bottom, 0px)');
     expect(indexHtml).toContain('--safe-left: env(safe-area-inset-left, 0px)');
+    expect(indexHtml).toContain('--hud-top-offset: 0.5rem');
+    expect(indexHtml).toContain('--hud-top-offset: 2.5rem');
   });
 
   it('keeps TopBar, CameraControls, EndTurnButton, and ActionBar strictly inside iPhone portrait & landscape safe areas', () => {
@@ -156,9 +191,9 @@ describe('iOS / PWA Home Screen Standalone Safe-Area Layout', () => {
       IPHONE_PORTRAIT_INSETS,
     );
 
-    // TopBar starts cleanly below Dynamic Island + status-bar blur (59px)
-    expect(topBarTop).toBeGreaterThanOrEqual(IPHONE_PORTRAIT_INSETS.top + 8);
-    // CameraControls sits cleanly below TopBar (~36-44px tall) with breathing room
+    // TopBar starts cleanly below Dynamic Island + iOS top progressive blur & gesture zone (~95pt)
+    expect(topBarTop).toBeGreaterThanOrEqual(IPHONE_PORTRAIT_INSETS.top + 36);
+    // CameraControls sits cleanly below TopBar (~40px tall) with breathing room
     expect(cameraTop).toBeGreaterThanOrEqual(topBarTop + 48);
     // EndTurnButton sits cleanly above iOS home indicator (34px)
     expect(endTurnBottom).toBeGreaterThanOrEqual(IPHONE_PORTRAIT_INSETS.bottom + 12);

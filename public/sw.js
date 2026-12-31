@@ -1,4 +1,4 @@
-const CACHE_NAME = 'swatch-poly-pwa-v4';
+const CACHE_NAME = 'swatch-poly-pwa-v5';
 const CORE_SHELL = [
   './',
   './index.html',

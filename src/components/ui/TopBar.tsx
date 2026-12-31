@@ -17,9 +17,9 @@ export function TopBar() {
   return (
     <header
       data-testid="hud-topbar"
-      className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-1.5 pt-[calc(var(--safe-top)+0.5rem)] pr-[calc(var(--safe-right)+0.5rem)] pb-2 pl-[calc(var(--safe-left)+0.5rem)] sm:gap-2 sm:pt-[calc(var(--safe-top)+1rem)] sm:pr-[calc(var(--safe-right)+1rem)] sm:pb-4 sm:pl-[calc(var(--safe-left)+1rem)]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-1.5 pt-[calc(var(--safe-top)+var(--hud-top-offset))] pr-[calc(var(--safe-right)+0.5rem)] pb-2 pl-[calc(var(--safe-left)+0.5rem)] sm:gap-2 sm:pt-[calc(var(--safe-top)+1rem)] sm:pr-[calc(var(--safe-right)+1rem)] sm:pb-4 sm:pl-[calc(var(--safe-left)+1rem)]"
     >
-      <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/15 bg-slate-900/85 px-2 py-1.5 text-white shadow-xl backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2.5">
+      <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/15 bg-slate-900/85 px-2.5 py-2 text-white shadow-xl backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2.5">
         <div className="flex items-center gap-1.5 pr-1.5 border-r border-white/15 sm:gap-2 sm:pr-3">
           <span className="hidden text-sm font-bold tracking-wide sm:inline">
             SwatchPoly
@@ -73,12 +73,12 @@ export function TopBar() {
         </div>
       </div>
 
-      <div className="pointer-events-auto flex items-center gap-1 sm:gap-2">
+      <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={() => setTasksModalOpen(true)}
           title="View Tasks & Monuments"
-          className={`relative flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-bold shadow-lg backdrop-blur-md transition active:scale-95 sm:px-3 sm:py-2 sm:text-xs ${
+          className={`relative flex cursor-pointer touch-manipulation items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md transition active:scale-95 sm:px-3 sm:py-2 sm:text-xs ${
             ui.readyMonumentCount > 0
               ? 'border-emerald-300/85 bg-emerald-400/20 text-emerald-100 shadow-[0_0_16px_rgba(52,211,153,0.35)] hover:bg-emerald-400/30 hover:text-white'
               : 'border-white/15 bg-slate-900/85 text-slate-200 hover:border-white/30 hover:bg-slate-800/90 hover:text-white'
@@ -95,7 +95,7 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setTechTreeOpen(true)}
-          className={`relative flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-bold shadow-lg backdrop-blur-md transition active:scale-95 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs ${
+          className={`relative flex cursor-pointer touch-manipulation items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md transition active:scale-95 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs ${
             ui.hasAffordableTech
               ? 'border-amber-300/85 bg-amber-400/20 text-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.35)] hover:bg-amber-400/30 hover:text-white'
               : 'border-sky-400/35 bg-slate-900/85 text-sky-200 hover:border-sky-300/60 hover:bg-slate-800/90 hover:text-white'
@@ -118,7 +118,7 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setNewGameModalOpen(true)}
-          className="cursor-pointer rounded-xl border border-white/15 bg-slate-900/85 px-2 py-1.5 text-[11px] font-semibold text-slate-200 shadow-lg backdrop-blur-md transition hover:border-white/30 hover:bg-slate-800/90 hover:text-white active:scale-95 sm:px-3.5 sm:py-2 sm:text-xs"
+          className="cursor-pointer touch-manipulation rounded-xl border border-white/15 bg-slate-900/85 px-2.5 py-2 text-xs font-semibold text-slate-200 shadow-lg backdrop-blur-md transition hover:border-white/30 hover:bg-slate-800/90 hover:text-white active:scale-95 sm:px-3.5 sm:py-2 sm:text-xs"
         >
           Menu
         </button>

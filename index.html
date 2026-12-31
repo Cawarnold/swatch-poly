@@ -19,6 +19,12 @@
         --safe-right: env(safe-area-inset-right, 0px);
         --safe-bottom: env(safe-area-inset-bottom, 0px);
         --safe-left: env(safe-area-inset-left, 0px);
+        --hud-top-offset: 0.5rem;
+      }
+      @media (display-mode: standalone), (display-mode: fullscreen) {
+        :root {
+          --hud-top-offset: 2.5rem;
+        }
       }
     </style>
     <title>SwatchPoly</title>
