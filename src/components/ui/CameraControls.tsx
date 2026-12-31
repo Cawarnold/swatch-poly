@@ -14,7 +14,7 @@ export function CameraControls() {
   const setZoomLevel = useCameraStore((s) => s.setZoomLevel);
   const stepZoom = useCameraStore((s) => s.stepZoom);
   const resetNorth = useCameraStore((s) => s.resetNorth);
-  const recenterTo = useCameraStore((s) => s.recenterTo);
+  const resetDefaultView = useCameraStore((s) => s.resetDefaultView);
 
   const mapSize = useGameStore((s) => s.game.mapSize);
   const viewingPlayerId = useGameStore((s) => s.ui.viewingPlayerId);
@@ -30,9 +30,9 @@ export function CameraControls() {
       (c) => c.ownerId === viewingPlayerId && c.isCapital,
     );
     if (capital) {
-      recenterTo(capital.x - boardCenter, capital.z - boardCenter);
+      resetDefaultView(capital.x - boardCenter, capital.z - boardCenter);
     } else {
-      recenterTo(0, 0);
+      resetDefaultView(0, 0);
     }
   };
 
@@ -127,12 +127,12 @@ export function CameraControls() {
         </button>
       </div>
 
-      {/* Re-center Viewpoint Button (snaps smoothly back to your capital) */}
+      {/* Reset to Default View Button (resets position, compass direction, tilt angle & zoom) */}
       <button
         type="button"
         onClick={handleRecenter}
-        title="Center view on your Capital"
-        aria-label="Center map view on your Capital"
+        title="Reset to default view (position, angle, compass & zoom)"
+        aria-label="Reset camera to default view"
         className={`pointer-events-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border shadow-xl backdrop-blur-md transition active:scale-95 ${
           isPannedAway
             ? 'border-sky-300/70 bg-sky-500/25 text-sky-200 hover:bg-sky-500/35 hover:text-white'

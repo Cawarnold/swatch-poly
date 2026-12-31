@@ -42,6 +42,7 @@ interface CameraStore {
   stepZoom: (delta: 1 | -1) => void;
   resetNorth: () => void;
   recenterTo: (x: number, z: number) => void;
+  resetDefaultView: (x: number, z: number) => void;
   clearTargets: () => void;
 }
 
@@ -58,7 +59,16 @@ export const useCameraStore = create<CameraStore>((set, get) => ({
 
   syncFromOrbit: (azimuthRad, distance, targetX, targetZ) => {
     const nextRatio = distanceToZoomRatio(distance);
-    const nextPannedAway = Math.hypot(targetX, targetZ) > 0.35;
+    const azimuthDiff = Math.abs(
+      Math.atan2(
+        Math.sin(azimuthRad - DEFAULT_ISOMETRIC_AZIMUTH),
+        Math.cos(azimuthRad - DEFAULT_ISOMETRIC_AZIMUTH),
+      ),
+    );
+    const nextPannedAway =
+      Math.hypot(targetX, targetZ) > 0.35 ||
+      azimuthDiff > 0.08 ||
+      Math.abs(distance - INITIAL_DISTANCE) > 0.6;
     const prev = get();
     if (
       Math.abs(prev.azimuthRad - azimuthRad) < 0.008 &&
@@ -102,6 +112,16 @@ export const useCameraStore = create<CameraStore>((set, get) => ({
 
   recenterTo: (x, z) => {
     set({ targetFocusXZ: [x, z] });
+  },
+
+  resetDefaultView: (x, z) => {
+    // Smoothly reset viewpoint, compass direction, tilt angle, and zoom to the default starting view
+    set({
+      targetFocusXZ: [x, z],
+      targetAzimuthRad: DEFAULT_ISOMETRIC_AZIMUTH,
+      targetPolarRad: DEFAULT_POLAR_ANGLE,
+      targetDistance: INITIAL_DISTANCE,
+    });
   },
 
   clearTargets: () => {

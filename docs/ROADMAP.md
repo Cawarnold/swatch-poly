@@ -55,6 +55,6 @@
 - [x] **Smarter Builder & Naval AI:** AI builds Monuments, Lumber Huts, synergy buildings, Ports, and Roads, and researches naval techs
 - [x] **Mobile Gameplay & Autosave:** Port-to-Port sea-route connections (≤ 5 explored non-enemy shallow `water` tiles), Starfish revealed by `Sailing`, and automatic `localStorage` match autosave across phone lock/reopen
 - [x] **Installable PWA & GitHub Pages Deploy:** `manifest.webmanifest`, `icon.svg` + `192×192` / `512×512` PNG app icons, subpath-safe `sw.js` offline service worker, and `.github/workflows/deploy.yml` auto-deploy to HTTPS GitHub Pages
-- [x] **iOS Home Screen Safe-Area Layout & Tests:** `env(safe-area-inset-*)` + `100dvh` offsets across HUD & all 5 modals so the standalone Home Screen app clears the Dynamic Island & home indicator, verified in CI by `src/components/ui/__tests__/pwaSafeArea.test.tsx`
+- [x] **iOS Home Screen Safe-Area Layout & Tests:** `fixed inset-0` edge-to-edge canvas + `env(safe-area-inset-*)` offsets across HUD & all 5 modals so the standalone Home Screen app fills the full display and clears the Dynamic Island & home indicator, verified in CI by `src/components/ui/__tests__/pwaSafeArea.test.tsx`
 - [x] **Hardening:** Save `schemaVersion: 2` + strict enum validation, Vite vendor code-splitting (`three-vendor`, `react-vendor`) + lazy modals, and `CanvasErrorBoundary` + WebGL context-loss recovery overlay
 - [ ] Optional next: Procedural Web Audio SFX, Embassies / Peace Treaties, map sizes / Archipelago / 3–4P FFA, store unit tests

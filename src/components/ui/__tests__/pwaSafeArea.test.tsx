@@ -27,6 +27,7 @@ vi.mock('zustand', () => {
 });
 
 import indexHtml from '../../../../index.html?raw';
+import appTsx from '../../../App.tsx?raw';
 import manifestRaw from '../../../../public/manifest.webmanifest?raw';
 import { useGameStore } from '../../../store/useGameStore';
 import { ActionBar } from '../ActionBar';
@@ -97,7 +98,12 @@ describe('iOS / PWA Home Screen Standalone Safe-Area Layout', () => {
     );
     expect(indexHtml).toContain('href="./manifest.webmanifest"');
     expect(indexHtml).toContain('href="./icon-192.png"');
-    expect(indexHtml).toContain('h-dvh');
+    // iOS standalone viewport-fit=cover clips 100dvh/100vh short of the bottom safe area;
+    // #root and <main> must use fixed inset-0 so the 3D canvas spans full edge-to-edge height.
+    expect(indexHtml).toContain('id="root" class="fixed inset-0 overflow-hidden"');
+    expect(indexHtml).not.toContain('h-dvh');
+    expect(appTsx).toContain('<main className="fixed inset-0 overflow-hidden bg-sky-950">');
+    expect(appTsx).not.toContain('h-dvh');
 
     const manifest = JSON.parse(manifestRaw) as {
       display: string;
