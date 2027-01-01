@@ -179,6 +179,12 @@ export function deserializeGameState(json: string): DeserializeResult {
         hasWall: city.hasWall ?? false,
         borderRadius: city.borderRadius === 2 ? 2 : 1,
         parks: city.parks ?? 0,
+        ...(city.originalOwnerId !== undefined
+          ? { originalOwnerId: city.originalOwnerId }
+          : {}),
+        ...(typeof city.networkPop === 'number' && city.networkPop > 0
+          ? { networkPop: city.networkPop }
+          : {}),
         ...(city.isRioting !== undefined ? { isRioting: Boolean(city.isRioting) } : {}),
         pendingRewards: Array.isArray(city.pendingRewards) ? city.pendingRewards : [],
       };

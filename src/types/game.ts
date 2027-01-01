@@ -165,9 +165,11 @@ export interface Unit {
 export interface City {
   id: string;
   ownerId: string;
+  originalOwnerId?: string;
   name: string;
   level: number;
   population: number;
+  networkPop?: number;
   isCapital: boolean;
   hasWorkshop: boolean;
   hasWall: boolean;

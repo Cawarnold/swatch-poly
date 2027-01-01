@@ -80,6 +80,8 @@ export interface GameStore {
   mindBendHealSelectedUnit: () => void;
   upgradeSelectedShip: (targetShip: UpgradeableShipType) => void;
   harvestSelectedTile: () => void;
+  harvestUnderSelectedUnit: () => void;
+  inspectTileUnderSelectedUnit: () => void;
   performTileAction: (actionId: TileActionId) => void;
   quickSave: () => boolean;
   quickLoad: () => { ok: boolean; error?: string };
@@ -266,7 +268,11 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
 
       if (ownedUnit) {
-        commit(game, { ...CLEAR_SELECTION, selectedUnitId: ownedUnit.id });
+        if (ui.selectedUnitId === ownedUnit.id && tile) {
+          commit(game, { ...CLEAR_SELECTION, selectedTileKey: key });
+        } else {
+          commit(game, { ...CLEAR_SELECTION, selectedUnitId: ownedUnit.id });
+        }
         return;
       }
 
@@ -362,6 +368,24 @@ export const useGameStore = create<GameStore>((set, get) => {
       const nextGame = harvestResource(game, x, z);
       if (nextGame === game) return;
       commit(nextGame, CLEAR_SELECTION);
+    },
+
+    harvestUnderSelectedUnit: () => {
+      const { game, ui } = get();
+      if (!canAct() || !ui.selectedUnitId) return;
+      const unit = game.units[ui.selectedUnitId];
+      if (!unit) return;
+      const nextGame = harvestResource(game, unit.x, unit.z);
+      if (nextGame === game) return;
+      commit(nextGame, { ...CLEAR_SELECTION, selectedUnitId: ui.selectedUnitId });
+    },
+
+    inspectTileUnderSelectedUnit: () => {
+      const { game, ui } = get();
+      if (!canAct() || !ui.selectedUnitId) return;
+      const unit = game.units[ui.selectedUnitId];
+      if (!unit) return;
+      commit(game, { ...CLEAR_SELECTION, selectedTileKey: tileKey(unit.x, unit.z) });
     },
 
     performTileAction: (actionId) => {

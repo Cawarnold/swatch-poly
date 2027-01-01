@@ -1,11 +1,74 @@
 import { useMemo } from 'react';
-import { selectBoardProjection } from '../../store/selectors';
+import * as THREE from 'three';
+import { selectBoardProjection, type PortSeaRoute } from '../../store/selectors';
 import { useGameStore } from '../../store/useGameStore';
 import { CityMesh } from './CityMesh';
 import { HoverHighlight } from './HoverHighlight';
 import { CloudLayer } from './props/TerrainProps';
 import { TileMesh } from './TileMesh';
 import { UnitMesh } from './UnitMesh';
+
+const NOOP_RAYCAST = () => {};
+const SEA_DASH_GEO = new THREE.BoxGeometry(0.055, 0.012, 0.16);
+const SEA_DASH_MAT = new THREE.MeshBasicMaterial({
+  color: '#bae6fd',
+  transparent: true,
+  opacity: 0.48,
+});
+
+function SeaRouteLines({
+  routes,
+  boardCenter,
+}: {
+  routes: PortSeaRoute[];
+  boardCenter: number;
+}) {
+  if (routes.length === 0) return null;
+
+  return (
+    <group>
+      {routes.map((route) => {
+        const dashes: Array<{ x: number; z: number; rotY: number; key: string }> = [];
+        for (let i = 0; i < route.path.length - 1; i++) {
+          const a = route.path[i];
+          const b = route.path[i + 1];
+          const ax = a.x - boardCenter;
+          const az = a.z - boardCenter;
+          const bx = b.x - boardCenter;
+          const bz = b.z - boardCenter;
+          const dx = bx - ax;
+          const dz = bz - az;
+          const rotY = Math.atan2(dx, dz);
+          const steps = 3;
+          for (let s = 0; s < steps; s++) {
+            const t = (s + 0.5) / steps;
+            dashes.push({
+              x: ax + dx * t,
+              z: az + dz * t,
+              rotY,
+              key: `${route.fromKey}-${route.toKey}-${i}-${s}`,
+            });
+          }
+        }
+
+        return (
+          <group key={`${route.fromKey}-${route.toKey}`}>
+            {dashes.map((d) => (
+              <mesh
+                key={d.key}
+                position={[d.x, 0.205, d.z]}
+                rotation={[0, d.rotY, 0]}
+                geometry={SEA_DASH_GEO}
+                material={SEA_DASH_MAT}
+                raycast={NOOP_RAYCAST}
+              />
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
 
 export function Board() {
   const game = useGameStore((s) => s.game);
@@ -64,6 +127,9 @@ export function Board() {
         />
       ))}
 
+      {/* Faint dashed waterway lines between Ports linked over shallow water */}
+      <SeaRouteLines routes={projection.connectedPortRoutes} boardCenter={boardCenter} />
+
       {/* Unified cloud cover layer (single useFrame & shared geometries) */}
       <CloudLayer unexploredTiles={unexploredTiles} boardCenter={boardCenter} />
 
@@ -83,6 +149,7 @@ export function Board() {
             nextLevelPop={meta.nextLevelPop}
             unitCount={meta.unitCount}
             unitCapacity={meta.unitCapacity}
+            isConnected={meta.isConnected}
             boardCenter={boardCenter}
             isSelected={selectedCityId === city.id}
             onClick={clickTile}

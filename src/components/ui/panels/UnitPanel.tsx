@@ -1,4 +1,5 @@
 import {
+  RESOURCE_INFO,
   SHIP_STATS,
   UNIT_STATS,
   UPGRADEABLE_SHIP_TYPES,
@@ -19,6 +20,8 @@ export function UnitPanel({ unit }: { unit: Unit }) {
   const canMindBendHeal = useGameStore((s) => s.ui.canMindBendHeal);
   const canRecover = useGameStore((s) => s.ui.canRecover);
   const canDisband = useGameStore((s) => s.ui.canDisband);
+  const selectedUnitTileHarvest = useGameStore((s) => s.ui.selectedUnitTileHarvest);
+  const selectedUnitTileActionCount = useGameStore((s) => s.ui.selectedUnitTileActionCount);
   const combatPreview = useGameStore((s) => s.combatPreview);
 
   const promoteSelectedUnit = useGameStore((s) => s.promoteSelectedUnit);
@@ -27,6 +30,8 @@ export function UnitPanel({ unit }: { unit: Unit }) {
   const recoverSelectedUnit = useGameStore((s) => s.recoverSelectedUnit);
   const disbandSelectedUnit = useGameStore((s) => s.disbandSelectedUnit);
   const upgradeSelectedShip = useGameStore((s) => s.upgradeSelectedShip);
+  const harvestUnderSelectedUnit = useGameStore((s) => s.harvestUnderSelectedUnit);
+  const inspectTileUnderSelectedUnit = useGameStore((s) => s.inspectTileUnderSelectedUnit);
 
   if (!stats) return null;
 
@@ -214,6 +219,27 @@ export function UnitPanel({ unit }: { unit: Unit }) {
             className="cursor-pointer rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/35 active:scale-95"
           >
             Recover (+{canRecover.healAmount} HP)
+          </button>
+        )}
+
+        {selectedUnitTileHarvest.ok && selectedUnitTileHarvest.resource && (
+          <button
+            type="button"
+            onClick={harvestUnderSelectedUnit}
+            className="cursor-pointer rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-md transition hover:bg-amber-300 active:scale-95"
+          >
+            {RESOURCE_INFO[selectedUnitTileHarvest.resource].actionLabel} (
+            {selectedUnitTileHarvest.cost} ★)
+          </button>
+        )}
+
+        {selectedUnitTileActionCount > 0 && (
+          <button
+            type="button"
+            onClick={inspectTileUnderSelectedUnit}
+            className="cursor-pointer rounded-xl border border-amber-300/45 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 active:scale-95"
+          >
+            Tile ({selectedUnitTileActionCount})
           </button>
         )}
 

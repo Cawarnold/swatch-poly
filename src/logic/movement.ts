@@ -17,7 +17,7 @@ import {
   isUnitVisibleToPlayer,
 } from './queries';
 import { hasTech } from './tech';
-import { evaluateTasksForPlayer } from './tasks';
+import { evaluateTasksForPlayer, syncTradeNetworkPopulations } from './tasks';
 import { revealTilesAround } from './visibility';
 
 export function isTerrainPassableForPlayer(
@@ -300,8 +300,15 @@ export function moveUnit(
     units: revealedUnits,
   };
 
+  const revealedState = revealTilesAround(
+    nextState,
+    unit.ownerId,
+    targetX,
+    targetZ,
+    visionRadius,
+  );
   return evaluateTasksForPlayer(
-    revealTilesAround(nextState, unit.ownerId, targetX, targetZ, visionRadius),
+    syncTradeNetworkPopulations(revealedState),
     unit.ownerId,
   );
 }

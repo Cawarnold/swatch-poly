@@ -1,5 +1,6 @@
 import { MONUMENT_DEFS, MONUMENT_IDS } from '../config/constants';
 import type {
+  City,
   Coord,
   GameState,
   MonumentId,
@@ -11,6 +12,12 @@ import type {
 import { getNeighbors8, tileKey } from './coords';
 
 export const PORT_CONNECTION_MAX_DISTANCE = 5;
+
+export interface PortSeaRoute {
+  fromKey: TileKey;
+  toKey: TileKey;
+  path: Coord[];
+}
 
 export interface TaskProgressItem {
   id: MonumentId;
@@ -38,24 +45,43 @@ export function getPlayerStats(player: Player): PlayerStats {
 }
 
 /**
- * Checks whether two Ports owned by playerId connect over shallow water within
- * PORT_CONNECTION_MAX_DISTANCE (5) steps. Every tile along the route must be:
+ * Returns the player's own Capital if they currently control it.
+ * If the player's original Capital has been lost to an enemy, returns undefined.
+ */
+export function getPlayerCapital(
+  state: GameState,
+  playerId: string,
+): City | undefined {
+  const ownedCities = Object.values(state.cities).filter(
+    (c) => c.ownerId === playerId,
+  );
+  // Prefer the player's own original Capital; if a legacy save omitted originalOwnerId,
+  // fall back to any owned capital city.
+  return (
+    ownedCities.find((c) => c.isCapital && c.originalOwnerId === playerId) ??
+    ownedCities.find((c) => c.isCapital && !c.originalOwnerId)
+  );
+}
+
+/**
+ * Finds the shortest shallow-water route (<= PORT_CONNECTION_MAX_DISTANCE steps)
+ * connecting two owned Ports. Every tile along the route must be:
  * - shallow 'water' (not deep 'ocean'),
  * - explored by playerId (not covered by clouds), and
  * - not owned by an enemy player.
  */
-export function arePortsConnectedOverSea(
+export function findSeaPortRoute(
   state: GameState,
   playerId: string,
   portA: Coord,
   portB: Coord,
-): boolean {
+): Coord[] | null {
   const player = state.players[playerId];
-  if (!player) return false;
+  if (!player) return null;
 
   const startKey = tileKey(portA.x, portA.z);
   const goalKey = tileKey(portB.x, portB.z);
-  if (startKey === goalKey) return true;
+  if (startKey === goalKey) return [portA];
 
   const isPassableSeaLink = (k: TileKey): boolean => {
     const tile = state.tiles[k];
@@ -68,44 +94,109 @@ export function arePortsConnectedOverSea(
     return true;
   };
 
-  if (!isPassableSeaLink(startKey) || !isPassableSeaLink(goalKey)) return false;
+  if (!isPassableSeaLink(startKey) || !isPassableSeaLink(goalKey)) return null;
 
   const visited = new Set<TileKey>([startKey]);
-  const queue: Array<{ coord: Coord; dist: number }> = [
-    { coord: portA, dist: 0 },
+  const parent = new Map<TileKey, { prevKey: TileKey | null; coord: Coord }>();
+  parent.set(startKey, { prevKey: null, coord: portA });
+
+  const queue: Array<{ coord: Coord; key: TileKey; dist: number }> = [
+    { coord: portA, key: startKey, dist: 0 },
   ];
 
   while (queue.length > 0) {
-    const { coord, dist } = queue.shift()!;
+    const { coord, key, dist } = queue.shift()!;
     if (dist >= PORT_CONNECTION_MAX_DISTANCE) continue;
 
     for (const n of getNeighbors8(coord.x, coord.z, state.mapSize)) {
-      const k = tileKey(n.x, n.z);
-      if (visited.has(k)) continue;
-      if (!isPassableSeaLink(k)) continue;
-      if (k === goalKey) return true;
-      visited.add(k);
-      queue.push({ coord: n, dist: dist + 1 });
+      const nk = tileKey(n.x, n.z);
+      if (visited.has(nk)) continue;
+      if (!isPassableSeaLink(nk)) continue;
+      visited.add(nk);
+      parent.set(nk, { prevKey: key, coord: n });
+      if (nk === goalKey) {
+        const path: Coord[] = [];
+        let cursor: TileKey | null = nk;
+        while (cursor !== null) {
+          const step: { prevKey: TileKey | null; coord: Coord } | undefined =
+            parent.get(cursor);
+          if (!step) break;
+          path.push(step.coord);
+          cursor = step.prevKey;
+        }
+        return path.reverse();
+      }
+      queue.push({ coord: n, key: nk, dist: dist + 1 });
     }
   }
 
-  return false;
+  return null;
 }
 
 /**
- * Returns the set of city IDs owned by playerId connected to their network anchor
- * (Capital if owned, otherwise first owned city) via Roads and/or <=5-tile shallow-water Ports.
+ * Checks whether two Ports owned by playerId connect over shallow water within
+ * PORT_CONNECTION_MAX_DISTANCE (5) steps.
+ */
+export function arePortsConnectedOverSea(
+  state: GameState,
+  playerId: string,
+  portA: Coord,
+  portB: Coord,
+): boolean {
+  return findSeaPortRoute(state, playerId, portA, portB) !== null;
+}
+
+/**
+ * Returns every unique pair of Ports owned by playerId that are linked over
+ * shallow water (within 5 explored, non-enemy water tiles), along with their
+ * shortest tile coordinate path for rendering faint waterway lines.
+ */
+export function getConnectedPortRoutes(
+  state: GameState,
+  playerId: string,
+): PortSeaRoute[] {
+  const ownedPorts: Array<{ coord: Coord; key: TileKey; cityId: string }> = [];
+  for (const [k, tile] of Object.entries(state.tiles)) {
+    if (tile.improvement === 'port' && tile.territoryCityId) {
+      const city = state.cities[tile.territoryCityId];
+      if (city && city.ownerId === playerId) {
+        ownedPorts.push({ coord: { x: tile.x, z: tile.z }, key: k, cityId: city.id });
+      }
+    }
+  }
+
+  const routes: PortSeaRoute[] = [];
+  for (let i = 0; i < ownedPorts.length; i++) {
+    for (let j = i + 1; j < ownedPorts.length; j++) {
+      const a = ownedPorts[i];
+      const b = ownedPorts[j];
+      // Skip links between two ports belonging to the same city
+      if (a.cityId === b.cityId) continue;
+      const path = findSeaPortRoute(state, playerId, a.coord, b.coord);
+      if (path && path.length >= 2) {
+        const [fromKey, toKey] = a.key < b.key ? [a.key, b.key] : [b.key, a.key];
+        routes.push({ fromKey, toKey, path });
+      }
+    }
+  }
+  return routes;
+}
+
+/**
+ * Returns the set of city IDs owned by playerId connected to their Capital
+ * via Roads and/or <=5-tile shallow-water Ports.
+ * If the player does not currently control their Capital, returns an empty set.
  */
 export function getConnectedCityIds(
   state: GameState,
   playerId: string,
 ): Set<string> {
+  const capital = getPlayerCapital(state, playerId);
+  if (!capital) return new Set();
+
   const ownedCities = Object.values(state.cities).filter(
     (c) => c.ownerId === playerId,
   );
-  if (ownedCities.length === 0) return new Set();
-
-  const anchor = ownedCities.find((c) => c.isCapital) ?? ownedCities[0];
   const cityByKey = new Map<TileKey, string>();
   for (const c of ownedCities) {
     cityByKey.set(tileKey(c.x, c.z), c.id);
@@ -141,7 +232,7 @@ export function getConnectedCityIds(
     }
   };
 
-  enqueueTile({ x: anchor.x, z: anchor.z });
+  enqueueTile({ x: capital.x, z: capital.z });
 
   while (queue.length > 0) {
     const curr = queue.shift()!;
@@ -183,6 +274,88 @@ export function getConnectedCityIds(
   }
 
   return connectedCities;
+}
+
+function applyNetworkPopDelta(city: City, delta: number, nextNetworkPop: number): City {
+  let nextLevel = city.level;
+  let nextPopulation = city.population + delta;
+  const nextPending = [...city.pendingRewards];
+
+  if (delta > 0) {
+    while (nextPopulation >= nextLevel + 1) {
+      nextPopulation -= nextLevel + 1;
+      nextLevel += 1;
+      nextPending.push(nextLevel);
+    }
+  }
+
+  const nextCity: City = {
+    ...city,
+    level: nextLevel,
+    population: nextPopulation,
+    pendingRewards: nextPending,
+  };
+  if (nextNetworkPop > 0) {
+    nextCity.networkPop = nextNetworkPop;
+  } else {
+    delete nextCity.networkPop;
+  }
+  return nextCity;
+}
+
+/**
+ * Synchronizes Capital Trade Network population across all players:
+ * - Each village/city connected to the player's Capital via Roads or <=5-tile shallow-water Ports
+ *   grants +1 Pop to the Capital FIRST, then +1 Pop to the connected village.
+ * - If a route is broken or the player loses their Capital, all network population is removed
+ *   (reducing population without de-leveling, matching Polytopia).
+ */
+export function syncTradeNetworkPopulations(state: GameState): GameState {
+  let changed = false;
+  const nextCities = { ...state.cities };
+
+  for (const playerId of state.playerOrder) {
+    const capital = getPlayerCapital(state, playerId);
+    const connectedIds = getConnectedCityIds(state, playerId);
+    const ownedCities = Object.values(nextCities).filter((c) => c.ownerId === playerId);
+
+    // Always process Capital FIRST so its population & level-up rewards trigger before villages
+    if (capital) {
+      const desiredCapPop = Math.max(0, connectedIds.size - 1);
+      const currentCapPop = capital.networkPop ?? 0;
+      const capDelta = desiredCapPop - currentCapPop;
+      if (capDelta !== 0) {
+        nextCities[capital.id] = applyNetworkPopDelta(
+          nextCities[capital.id],
+          capDelta,
+          desiredCapPop,
+        );
+        changed = true;
+      }
+    }
+
+    // Then process every other owned city/village
+    for (const city of ownedCities) {
+      if (capital && city.id === capital.id) continue;
+      const desiredPop = connectedIds.has(city.id) ? 1 : 0;
+      const currentPop = city.networkPop ?? 0;
+      const delta = desiredPop - currentPop;
+      if (delta !== 0) {
+        nextCities[city.id] = applyNetworkPopDelta(
+          nextCities[city.id],
+          delta,
+          desiredPop,
+        );
+        changed = true;
+      }
+    }
+  }
+
+  if (!changed) return state;
+  return {
+    ...state,
+    cities: nextCities,
+  };
 }
 
 /**

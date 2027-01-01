@@ -14,6 +14,7 @@ interface SpriteBadgeProps {
   compact?: boolean;
   shape?: 'pill' | 'shield';
   unitSlots?: { used: number; capacity: number };
+  isConnected?: boolean;
 }
 
 const NOOP_RAYCAST = () => {};
@@ -52,6 +53,7 @@ export function SpriteBadge({
   compact = false,
   shape = 'pill',
   unitSlots,
+  isConnected = false,
 }: SpriteBadgeProps) {
   const usedSlots = unitSlots?.used;
   const totalSlots = unitSlots?.capacity;
@@ -118,7 +120,8 @@ export function SpriteBadge({
 
     const padX = compact ? 26 : 30;
     const dotSpace = dotColor ? 34 : 0;
-    const contentWidth = dotSpace + textWidth + subWidth;
+    const linkSpace = isConnected ? 38 : 0;
+    const contentWidth = dotSpace + linkSpace + textWidth + subWidth;
     const slotsWidth = showSlots ? totalSlots * 26 + 20 : 0;
     const width = Math.max(
       compact ? 92 : 160,
@@ -151,6 +154,24 @@ export function SpriteBadge({
       ctx.fillStyle = dotColor;
       ctx.fill();
       cursorX += dotSpace;
+    }
+
+    // Crisp interlocking trade-network link icon when connected to Capital
+    if (isConnected) {
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      // Left ring
+      ctx.beginPath();
+      ctx.roundRect(cursorX + 2, textRowY - 10, 16, 14, 7);
+      ctx.stroke();
+      // Right interlocked ring
+      ctx.beginPath();
+      ctx.roundRect(cursorX + 12, textRowY - 4, 16, 14, 7);
+      ctx.stroke();
+      ctx.restore();
+      cursorX += linkSpace;
     }
 
     ctx.textBaseline = 'middle';
@@ -206,6 +227,7 @@ export function SpriteBadge({
     shape,
     usedSlots,
     totalSlots,
+    isConnected,
   ]);
 
   useEffect(() => {

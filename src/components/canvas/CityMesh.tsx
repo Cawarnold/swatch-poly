@@ -9,6 +9,7 @@ interface CityMeshProps {
   nextLevelPop: number;
   unitCount: number;
   unitCapacity: number;
+  isConnected?: boolean;
   boardCenter: number;
   isSelected: boolean;
   onClick: (x: number, z: number) => void;
@@ -20,6 +21,7 @@ export const CityMesh = memo(function CityMesh({
   nextLevelPop,
   unitCount,
   unitCapacity,
+  isConnected = false,
   boardCenter,
   isSelected,
   onClick,
@@ -169,7 +171,7 @@ export const CityMesh = memo(function CityMesh({
         </mesh>
       )}
 
-      {/* City label badge with Polytopia-style unit capacity dots */}
+      {/* City label badge with Polytopia-style unit capacity dots & Capital-network link icon */}
       <SpriteBadge
         position={[0, 0.22, 0.48]}
         text={city.isRioting ? `${city.name} 🔥` : city.name}
@@ -179,8 +181,11 @@ export const CityMesh = memo(function CityMesh({
             : `Lv.${city.level} (${city.population}/${nextLevelPop})`
         }
         dotColor={color}
-        borderColor={city.isRioting ? '#f87171' : undefined}
-        subTextColor={city.isRioting ? '#fca5a5' : undefined}
+        isConnected={isConnected}
+        borderColor={
+          city.isRioting ? '#f87171' : isConnected ? 'rgba(56, 189, 248, 0.65)' : undefined
+        }
+        subTextColor={city.isRioting || city.population < 0 ? '#fca5a5' : undefined}
         unitSlots={{ used: unitCount, capacity: unitCapacity }}
       />
     </group>

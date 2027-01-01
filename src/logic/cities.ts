@@ -20,6 +20,7 @@ import {
   isTileExplored,
 } from './queries';
 import { createRng } from './rng';
+import { syncTradeNetworkPopulations } from './tasks';
 import { hasTech } from './tech';
 import { revealTilesAround } from './visibility';
 
@@ -150,6 +151,7 @@ export function captureAtUnit(state: GameState, unitId: string): GameState {
   const key = tileKey(unit.x, unit.z);
   const tile = state.tiles[key];
 
+  const isIndependent = Boolean(UNIT_STATS[unit.type].independent);
   const exhaustedUnit = {
     ...unit,
     hasMoved: true,
@@ -192,33 +194,48 @@ export function captureAtUnit(state: GameState, unitId: string): GameState {
       },
       units: {
         ...state.units,
-        [unit.id]: exhaustedUnit,
+        [unit.id]: {
+          ...exhaustedUnit,
+          homeCityId: isIndependent ? unit.homeCityId : newCityId,
+        },
       },
     };
 
-    return claimTerritory(nextState, newCityId, 1);
+    return syncTradeNetworkPopulations(claimTerritory(nextState, newCityId, 1));
   }
 
   const enemyCity = getCityAt(state, unit.x, unit.z);
   if (!enemyCity) return state;
 
+  // Strip the previous owner's trade-network population from the captured city
+  // before recalculating trade networks for both players.
+  const oldNetworkPop = enemyCity.networkPop ?? 0;
+  const transferredCity: City = {
+    ...enemyCity,
+    ownerId: unit.ownerId,
+    population: enemyCity.population - oldNetworkPop,
+    pendingRewards: [],
+  };
+  delete transferredCity.networkPop;
+
   const capturedState: GameState = {
     ...state,
     cities: {
       ...state.cities,
-      [enemyCity.id]: {
-        ...enemyCity,
-        ownerId: unit.ownerId,
-        pendingRewards: [],
-      },
+      [enemyCity.id]: transferredCity,
     },
     units: {
       ...state.units,
-      [unit.id]: exhaustedUnit,
+      [unit.id]: {
+        ...exhaustedUnit,
+        homeCityId: isIndependent ? unit.homeCityId : enemyCity.id,
+      },
     },
   };
 
-  return applyWinnerCheck(claimTerritory(capturedState, enemyCity.id));
+  return applyWinnerCheck(
+    syncTradeNetworkPopulations(claimTerritory(capturedState, enemyCity.id)),
+  );
 }
 
 export function canHarvestResource(
@@ -406,7 +423,9 @@ export function claimCityReward(
       };
 
     case 'explorer':
-      return runExplorerScout(nextState, city.ownerId, city.x, city.z);
+      return syncTradeNetworkPopulations(
+        runExplorerScout(nextState, city.ownerId, city.x, city.z),
+      );
 
     case 'wall':
       return {
@@ -440,7 +459,7 @@ export function claimCityReward(
           [city.id]: grownCity,
         },
       };
-      return claimTerritory(nextState, city.id, 2);
+      return syncTradeNetworkPopulations(claimTerritory(nextState, city.id, 2));
     }
 
     case 'pop_growth': {

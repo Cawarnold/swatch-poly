@@ -194,6 +194,7 @@ export function createInitialGame(
   const c1: City = {
     id: 'city-1',
     ownerId: 'p1',
+    originalOwnerId: 'p1',
     name: CITY_NAMES[0],
     level: 1,
     population: 0,
@@ -210,6 +211,7 @@ export function createInitialGame(
   const c2: City = {
     id: 'city-2',
     ownerId: 'p2',
+    originalOwnerId: 'p2',
     name: CITY_NAMES[1],
     level: 1,
     population: 0,

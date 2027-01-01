@@ -68,7 +68,8 @@ export const TileMesh = memo(function TileMesh({
 
   const baseHeight = isExplored ? (isOcean ? 0.11 : isWater ? 0.16 : 0.24) : 0.2;
   const topY = baseHeight;
-  const indicatorY = tile.terrain === 'mountain' ? 0.5 : topY + 0.055;
+  const isElevatedTarget = tile.hasVillage || hasCity;
+  const indicatorY = tile.terrain === 'mountain' ? 0.5 : isElevatedTarget ? topY + 0.12 : topY + 0.055;
   const indicatorOffset = tile.terrain === 'mountain' ? 0.12 : 0;
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
@@ -212,27 +213,56 @@ export const TileMesh = memo(function TileMesh({
       {/* Valid movement target indicator */}
       {isExplored && isValidMove && (
         <group position={[indicatorOffset, indicatorY, indicatorOffset]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <circleGeometry args={[0.22, 24]} />
-            <meshBasicMaterial color="#38bdf8" transparent opacity={0.5} />
-          </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.25, 0.32, 24]} />
-            <meshBasicMaterial color="#e0f2fe" transparent opacity={0.95} />
-          </mesh>
+          {isElevatedTarget ? (
+            <>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={12}>
+                <ringGeometry args={[0.37, 0.44, 24]} />
+                <meshBasicMaterial color="#38bdf8" transparent opacity={0.9} depthTest={false} />
+              </mesh>
+              <mesh position={[0, 0.22, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={15}>
+                <circleGeometry args={[0.15, 24]} />
+                <meshBasicMaterial color="#38bdf8" transparent opacity={0.8} depthTest={false} />
+              </mesh>
+              <mesh position={[0, 0.22, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={16}>
+                <ringGeometry args={[0.17, 0.23, 24]} />
+                <meshBasicMaterial color="#e0f2fe" transparent opacity={0.98} depthTest={false} />
+              </mesh>
+            </>
+          ) : (
+            <>
+              <mesh rotation={[-Math.PI / 2, 0, 0]}>
+                <circleGeometry args={[0.22, 24]} />
+                <meshBasicMaterial color="#38bdf8" transparent opacity={0.5} />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]}>
+                <ringGeometry args={[0.25, 0.32, 24]} />
+                <meshBasicMaterial color="#e0f2fe" transparent opacity={0.95} />
+              </mesh>
+            </>
+          )}
         </group>
       )}
 
       {/* Valid attack target indicator */}
       {isExplored && isValidAttack && (
         <group position={[indicatorOffset, indicatorY + 0.01, indicatorOffset]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={isElevatedTarget ? 14 : 0}>
             <circleGeometry args={[0.28, 24]} />
-            <meshBasicMaterial color="#ef4444" transparent opacity={0.45} />
+            <meshBasicMaterial
+              color="#ef4444"
+              transparent
+              opacity={0.45}
+              depthTest={!isElevatedTarget}
+            />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={isElevatedTarget ? 15 : 0}>
             <ringGeometry args={[0.3, 0.39, 24]} />
-            <meshBasicMaterial color="#fecaca" transparent opacity={0.95} />
+            <meshBasicMaterial
+              color="#fecaca"
+              transparent
+              opacity={0.95}
+              depthTest={!isElevatedTarget}
+            />
           </mesh>
         </group>
       )}

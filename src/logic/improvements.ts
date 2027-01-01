@@ -15,7 +15,12 @@ import type {
 import { applyPopulationGain } from './cities';
 import { getNeighbors8, tileKey } from './coords';
 import { getCityAt, getTile, isTileExplored } from './queries';
-import { evaluateTasksForPlayer, getPlayerStats, getReadyMonuments } from './tasks';
+import {
+  evaluateTasksForPlayer,
+  getPlayerStats,
+  getReadyMonuments,
+  syncTradeNetworkPopulations,
+} from './tasks';
 import { hasTech } from './tech';
 
 export interface TileActionOption {
@@ -338,7 +343,8 @@ export function applyTileAction(
     cities: nextCities,
   };
 
-  return evaluateTasksForPlayer(updated, playerId);
+  const synced = syncTradeNetworkPopulations(updated);
+  return evaluateTasksForPlayer(synced, playerId);
 }
 
 export function getTechNameForAction(techId: TechId): string {

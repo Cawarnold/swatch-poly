@@ -43,10 +43,15 @@ import {
 import { canResearchTech, type TechCheckResult } from '../logic/tech';
 import {
   getConnectedCityIds,
+  getConnectedPortRoutes,
+  getPlayerCapital,
   getReadyMonuments,
   getTaskProgress,
+  type PortSeaRoute,
   type TaskProgressItem,
 } from '../logic/tasks';
+
+export type { PortSeaRoute };
 import type {
   CityRewardType,
   GameState,
@@ -118,6 +123,8 @@ export interface UIState {
   canMindBendHeal: boolean;
   selectedUnitDefenseBonus: number;
   selectedUnitEffectiveStats: EffectiveUnitStats | null;
+  selectedUnitTileHarvest: HarvestCheckResult;
+  selectedUnitTileActionCount: number;
   shipUpgradeChecks: Record<UpgradeableShipType, ShipUpgradeCheckResult>;
   pendingReward: PendingCityReward | null;
   isAiThinking: boolean;
@@ -150,6 +157,7 @@ export interface CityRenderMeta {
   nextLevelPop: number;
   unitCount: number;
   unitCapacity: number;
+  isConnected: boolean;
 }
 
 export interface UnitRenderMeta {
@@ -169,6 +177,7 @@ export interface BoardProjection {
   actionableTileKeys: Set<TileKey>;
   cityMetaById: Map<string, CityRenderMeta>;
   unitMetaById: Map<string, UnitRenderMeta>;
+  connectedPortRoutes: PortSeaRoute[];
 }
 
 const EMPTY_TRAIN_CHECKS = Object.fromEntries(
@@ -208,6 +217,18 @@ export function findPendingHumanReward(game: GameState): PendingCityReward | nul
   if (game.winnerId) return null;
   const activePlayer = game.players[game.activePlayerId];
   if (!activePlayer || activePlayer.isAI) return null;
+
+  // Always offer the Capital's pending reward before connected villages
+  const capital = getPlayerCapital(game, game.activePlayerId);
+  if (capital && capital.pendingRewards.length > 0) {
+    const reachedLevel = capital.pendingRewards[0];
+    return {
+      cityId: capital.id,
+      cityName: capital.name,
+      reachedLevel,
+      options: getRewardOptionsForLevel(reachedLevel),
+    };
+  }
 
   for (const city of Object.values(game.cities)) {
     if (city.ownerId === game.activePlayerId && city.pendingRewards.length > 0) {
@@ -270,6 +291,12 @@ export function selectBoardProjection(
   game: GameState,
   viewingPlayerId: string,
 ): BoardProjection {
+  const connectedByOwner = new Map<string, Set<string>>();
+  for (const pid of game.playerOrder) {
+    const ids = getConnectedCityIds(game, pid);
+    connectedByOwner.set(pid, ids.size >= 2 ? ids : new Set());
+  }
+
   const cityCoordSet = new Set<TileKey>();
   const cityMetaById = new Map<string, CityRenderMeta>();
   for (const city of Object.values(game.cities)) {
@@ -280,6 +307,7 @@ export function selectBoardProjection(
       nextLevelPop: getPopulationForNextLevel(city.level),
       unitCount: getCityUnitCount(game, city.id),
       unitCapacity: getCityUnitCapacity(city),
+      isConnected: Boolean(connectedByOwner.get(city.ownerId)?.has(city.id)),
     });
   }
 
@@ -377,6 +405,7 @@ export function selectBoardProjection(
     actionableTileKeys,
     cityMetaById,
     unitMetaById,
+    connectedPortRoutes: getConnectedPortRoutes(game, viewingPlayerId),
   };
 }
 
@@ -474,6 +503,12 @@ export function buildUIState(
   const selectedUnitEffectiveStats = selectedUnit
     ? getEffectiveUnitStats(selectedUnit)
     : null;
+  const selectedUnitTileHarvest: HarvestCheckResult = selectedUnit
+    ? canHarvestResource(game, selectedUnit.x, selectedUnit.z)
+    : { ok: false };
+  const selectedUnitTileActionCount = selectedUnit
+    ? getAvailableTileActions(game, selectedUnit.x, selectedUnit.z).filter((a) => a.ok).length
+    : 0;
 
   let shipUpgradeChecks = EMPTY_SHIP_UPGRADE_CHECKS;
   if (selectedUnitId && selectedUnit?.shipType === 'raft') {
@@ -574,6 +609,8 @@ export function buildUIState(
     canMindBendHeal: mindBendHeal,
     selectedUnitDefenseBonus,
     selectedUnitEffectiveStats,
+    selectedUnitTileHarvest,
+    selectedUnitTileActionCount,
     shipUpgradeChecks,
     pendingReward: findPendingHumanReward(game),
     isAiThinking,
